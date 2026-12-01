@@ -22,4 +22,14 @@ IdentitySchema::tables() قرارداد ستون‌های identity را نگه �
 
 IdentitySeeder فقط permission و roleهای system را ایجاد می‌کند. هیچ User، owner، password یا token ایجاد نمی‌شود؛ Installer آینده باید نخستین owner را با جریان امن بسازد.
 
+## جداول هسته فاز ۲.۲
+
+فاز ۲.۲ سه جدول مستقل اضافه می‌کند:
+
+- `settings`: namespace، نوع، مقدار رمزگذاری‌شده یا عادی، مقدار پیش‌فرض، validation rules و visibility؛
+- `setting_changes`: تاریخچه hashشده تغییرات بدون مقدار خام؛
+- `modules`: رجیستری حداقلی ماژول‌ها، نسخه و وضعیت فعال‌سازی.
+
+Migration `2026_12_01_000300_create_core_settings_and_modules_tables.php` این جداول را فقط در صورت نبودن می‌سازد و هنگام اجرای مجدد داده‌ها را حذف نمی‌کند. قرارداد SQL مستقل آن در `database/versions/0002_core_settings_and_modules.sql` است؛ فایل SQL نسخه 0001 تغییر نکرده است.
+
 فهرست schemaهای content، media، theme، update و backup در فازهای مربوط به خود تکمیل خواهد شد.

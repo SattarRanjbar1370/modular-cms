@@ -14,9 +14,20 @@
 - RBAC، permission catalog، token و API versioning؛
 - security/audit event، migration/SQL parity و CI MySQL.
 
-## فاز ۲.۲ — هسته CMS
+## فاز ۲.۲ — زیرساخت مشترک و تنظیمات
 
-پس از تأیید کاربر: content models، pages/posts/categories، revisions، settings و service contracts.
+وضعیت: تکمیل این مرحله در همین commit series.
+
+- Settings Service مرکزی و تنظیمات public/private؛
+- validation نوع، default، namespace، encryption و cache invalidation؛
+- تاریخچه تغییرات و اتصال Audit/Event؛
+- قراردادهای Site Configuration، Module Registry، Version و Health؛
+- API نسخه‌دار تنظیمات و صفحه وضعیت اولیه Modular CMS؛
+- Migration و SQL نسخه 0002 بدون تغییر SQL هویت نسخه 0001.
+
+## فاز ۲.۳ — مدیریت محتوا
+
+پس از تأیید کاربر: مدل‌های مطالب، صفحات، دسته‌بندی‌ها، وضعیت انتشار، نسخه‌های محتوا و revisionها. این مرحله شامل Settings Service، قالب یا Installer نیست.
 
 ## فاز ۳ — نصاب مستقل
 

@@ -34,7 +34,7 @@ final class PermissionCatalog
             'diagnostics' => ['view', 'execute'],
             'system' => ['view', 'manage', 'manage-owner', 'transfer-ownership'],
         ];
-        $futureDomains = ['posts', 'pages', 'categories', 'media', 'gallery', 'comments', 'messages', 'themes', 'menus', 'settings', 'analytics', 'audit', 'backup', 'recovery', 'updates', 'diagnostics'];
+        $futureDomains = ['posts', 'pages', 'categories', 'media', 'gallery', 'comments', 'messages', 'themes', 'menus', 'analytics', 'audit', 'backup', 'recovery', 'updates', 'diagnostics'];
         $ownerOnly = ['system.manage-owner', 'system.transfer-ownership'];
         $definitions = [];
 

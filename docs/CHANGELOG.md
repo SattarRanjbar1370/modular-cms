@@ -1,5 +1,24 @@
 # تغییرات
 
+## Unreleased — Phase 2.2 Core Infrastructure and Settings — 2026-12-02
+
+### Added
+
+- Settings Service مرکزی با namespace، type، default، validation، public/private visibility و cache invalidation؛
+- encryption برای sensitive settings، جلوگیری از تغییر APP_KEY و تاریخچه hashشده تنظیمات؛
+- API نسخه‌دار مشاهده و ویرایش تنظیمات با پشتیبانی Human/Agent و کنترل Service-level؛
+- قراردادهای Site Configuration، Module Registry، Event Dispatching، Audit، Version و Health؛
+- رجیستری اولیه ماژول‌ها و رویداد `SettingChanged`؛
+- Migration و SQL مستقل `0002_core_settings_and_modules`؛
+- صفحه وضعیت اولیه Modular CMS به‌جای صفحه پیش‌فرض Laravel؛
+- تست‌های Settings، Core Services، Cache، Audit، API authorization، migration و SQL parity.
+
+### Deferred
+
+- مدیریت مطالب، صفحات، دسته‌بندی‌ها و revisionها به فاز ۲.۳؛
+- موتور قالب و تنظیمات اختصاصی قالب به فاز ۶؛
+- Installer، Updater، Backup و Recovery عملیاتی به فازهای مربوط.
+
 ## Unreleased — Phase 2.1.1 Security Hardening — 2026-12-01
 
 ### Added

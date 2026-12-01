@@ -70,3 +70,9 @@ installer و updater از این مسیر مستقل‌اند و در صورت �
 - انتشار فقط با manifest، checksum و امضای دیجیتال معتبر؛
 - هیچ seeder یا migration هویت، owner/password/token پیش‌فرض ایجاد نمی‌کند؛
 - مدیریت محتوای واقعی، UI نهایی و installer/updater در فازهای بعدی هستند.
+
+## زیرساخت مشترک فاز ۲.۲
+
+هسته مشترک شامل `SettingsService`، قراردادهای Core، Module Registry، رویداد `SettingChanged`، اتصال Audit، اطلاعات نسخه و Health Status است. تنظیمات public/private در دیتابیس مستقل از قالب و محتوا ذخیره می‌شوند. Cache فقط برای خواندن تنظیمات public استفاده می‌شود و با تغییر مقدار invalidate می‌گردد.
+
+API تنظیمات از `/api/v1/settings` شروع می‌شود و همان AuthorizationService مرحله ۲.۱ را در middleware و service layer استفاده می‌کند. تنظیمات قالب و مدیریت محتوا در این فاز ساخته نشده‌اند؛ محتوا و نسخه‌های آن از مرحله ۲.۳ شروع می‌شوند.

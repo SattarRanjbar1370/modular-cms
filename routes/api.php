@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Core\SettingsController;
 use App\Http\Controllers\Identity\AccessController;
 use App\Http\Controllers\Identity\AgentController;
 use App\Http\Controllers\Identity\IdentityController;
@@ -25,4 +26,12 @@ Route::prefix('v1')->middleware(['auth:api', 'throttle:api', 'operation.limit'])
 
     Route::post('/access/roles', [AccessController::class, 'assignRole'])->middleware('permission:roles.assign');
     Route::post('/access/permissions', [AccessController::class, 'setPermission'])->middleware('permission:permissions.assign');
+
+    Route::get('/settings', [SettingsController::class, 'index'])->middleware('permission:settings.view');
+    Route::get('/settings/{settingKey}', [SettingsController::class, 'show'])
+        ->where('settingKey', '[A-Za-z0-9._:-]+')
+        ->middleware('permission:settings.view');
+    Route::put('/settings/{settingKey}', [SettingsController::class, 'update'])
+        ->where('settingKey', '[A-Za-z0-9._:-]+')
+        ->middleware('permission:settings.update');
 });

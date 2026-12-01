@@ -1,11 +1,12 @@
 <?php
 
+use App\Contracts\Core\VersionInfo;
 use App\Http\Controllers\Identity\AuthenticationController;
 use App\Http\Controllers\Identity\OwnershipController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
+Route::get('/', function (VersionInfo $version) {
+    return view('welcome', ['cms' => $version->details()]);
 });
 
 Route::prefix('auth')->group(function (): void {

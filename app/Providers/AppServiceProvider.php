@@ -2,10 +2,23 @@
 
 namespace App\Providers;
 
+use App\Contracts\Core\AuditLogger;
+use App\Contracts\Core\EventDispatcher;
+use App\Contracts\Core\HealthStatus;
+use App\Contracts\Core\ModuleRegistry;
+use App\Contracts\Core\SiteConfiguration;
+use App\Contracts\Core\VersionInfo;
 use App\Models\Agent;
 use App\Models\User;
 use App\Services\ApiTokenAuthenticator;
+use App\Services\AuditLogService;
 use App\Services\AuthorizationService;
+use App\Services\CmsVersionService;
+use App\Services\HealthStatusService;
+use App\Services\LaravelEventDispatcher;
+use App\Services\ModuleRegistryService;
+use App\Services\SettingsService;
+use App\Services\SiteConfigurationService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -17,7 +30,13 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        $this->app->singleton(SettingsService::class);
+        $this->app->singleton(SiteConfiguration::class, SiteConfigurationService::class);
+        $this->app->singleton(ModuleRegistry::class, ModuleRegistryService::class);
+        $this->app->singleton(EventDispatcher::class, LaravelEventDispatcher::class);
+        $this->app->singleton(AuditLogger::class, AuditLogService::class);
+        $this->app->singleton(VersionInfo::class, CmsVersionService::class);
+        $this->app->singleton(HealthStatus::class, HealthStatusService::class);
     }
 
     public function boot(): void

@@ -24,6 +24,15 @@
 - غیرفعال‌سازی TOTP علاوه بر احراز مجدد password به TOTP یا Recovery Code معتبر نیاز دارد؛
 - metadata رویدادها به‌صورت بازگشتی کلیدهای حساس را حذف می‌کند و token خام، کد و secret در Log ذخیره نمی‌شوند.
 
+## Settings و Core فاز ۲.۲
+
+- Settings API برای مشاهده و ویرایش به `settings.view` و `settings.update` نیاز دارد و مجوز در Service نیز دوباره بررسی می‌شود؛
+- Agentها فقط در محدوده permission خود به تنظیمات public دسترسی دارند؛ private settings فقط برای owner است؛
+- تنظیمات sensitive با encryption ذخیره و در API، Audit، Security Event و history به‌صورت خام نمایش یا ذخیره نمی‌شوند؛
+- `APP_KEY` و کلیدهای زیرساختی از مسیر عمومی Settings قابل تغییر نیستند؛
+- تاریخچه تنظیمات فقط hash مقدار و metadata غیرحساس نگه می‌دارد؛
+- Cache پس از تغییر تنظیم invalidate می‌شود تا مقدار قدیمی در مصرف عمومی باقی نماند.
+
 ## مالک
 
 فقط یک User فعال می‌تواند owner باشد. حذف/تعلیق owner و ایجاد owner دوم رد می‌شود. انتقال نیازمند owner فعلی و احراز مجدد است و در transaction ثبت می‌شود.
