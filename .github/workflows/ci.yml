@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   quality:
-    name: PHP \${{ matrix.php }}
+    name: PHP ${{ matrix.php }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -24,7 +24,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: \${{ matrix.php }}
+          php-version: ${{ matrix.php }}
           extensions: mbstring, pdo_mysql, pdo_sqlite
           tools: composer:v2
           coverage: none
