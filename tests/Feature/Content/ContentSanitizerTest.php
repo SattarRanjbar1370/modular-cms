@@ -31,6 +31,17 @@ class ContentSanitizerTest extends TestCase
         $this->assertStringNotContainsString('alert(1)', $sanitized);
     }
 
+    public function test_nested_unknown_containers_are_sanitized_before_their_children_are_unwrapped(): void
+    {
+        $sanitized = app(ContentSanitizer::class)->sanitize('<svg><g><script>alert(1)</script><a href="javascript:alert(2)" onclick="alert(3)">safe</a></g></svg>');
+
+        $this->assertStringContainsString('safe', $sanitized);
+        $this->assertStringNotContainsString('<script', $sanitized);
+        $this->assertStringNotContainsString('alert(1)', $sanitized);
+        $this->assertStringNotContainsString('javascript:', $sanitized);
+        $this->assertStringNotContainsString('onclick', $sanitized);
+    }
+
     public function test_missing_dom_support_is_a_controlled_rejection(): void
     {
         $sanitizer = new class extends ContentSanitizer

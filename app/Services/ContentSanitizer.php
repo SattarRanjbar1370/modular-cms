@@ -83,6 +83,10 @@ class ContentSanitizer
 
                     continue;
                 }
+                // Sanitize descendants before unwrapping an unknown container.
+                // Otherwise a nested script/event handler could be moved to the
+                // parent and escape the current traversal.
+                $this->sanitizeChildren($child);
                 while ($child->firstChild) {
                     $parent->insertBefore($child->firstChild, $child);
                 }
