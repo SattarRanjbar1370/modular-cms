@@ -21,9 +21,13 @@ Guard استاندارد web از Laravel session استفاده می‌کند. 
 
 secret با encrypted cast لاراول و recovery codeها به‌صورت hash ذخیره می‌شوند. مقدار خام recovery code فقط هنگام فعال‌سازی برگردانده می‌شود و هر code یک‌بار مصرف است. secret و recovery code هرگز در event metadata ذخیره نمی‌شوند.
 
+چالش login دومرحله‌ای پنج دقیقه اعتبار دارد، حداکثر پنج تلاش می‌پذیرد و پس از رسیدن به سقف برای مدت کوتاه قفل می‌شود. فراخوانی مجدد login با password معتبر، چالش فعال و شمارنده آن را reset نمی‌کند. غیرفعال‌سازی TOTP به `recent.auth` و یک TOTP یا Recovery Code معتبر نیاز دارد.
+
 ## نشست‌ها
 
 جدول sessions و Laravel database session driver برای مشاهده و لغو نشست‌های فعال آماده است. تعلیق کاربر، نشست‌های database او را حذف و tokenهایش را revoke می‌کند.
+
+Middleware `active.user` در هر درخواست web پس از احراز نشست، status، تعلیق و تاریخ انقضای دسترسی را دوباره بررسی می‌کند و نشست قدیمی حساب غیرفعال را invalidate می‌کند.
 
 ## Agent و API Token
 

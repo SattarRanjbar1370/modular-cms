@@ -26,7 +26,11 @@ class AccessController extends Controller
             'effect' => ['sometimes', 'in:allow,deny'],
         ]);
         $target = isset($data['agent_id']) ? Agent::query()->findOrFail($data['agent_id']) : User::query()->findOrFail($data['user_id']);
-        $this->access->assignRole($actor, $target, Role::query()->findOrFail($data['role_id']), $data['effect'] ?? 'allow');
+        try {
+            $this->access->assignRole($actor, $target, Role::query()->findOrFail($data['role_id']), $data['effect'] ?? 'allow');
+        } catch (\RuntimeException) {
+            return response()->json(['message' => 'The access change is not permitted.'], 403);
+        }
 
         return response()->json(['assigned' => true]);
     }
@@ -43,8 +47,15 @@ class AccessController extends Controller
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date', 'after:starts_at'],
         ]);
+        if ((isset($data['user_id']) && isset($data['agent_id'])) || (! isset($data['user_id']) && ! isset($data['agent_id']))) {
+            return response()->json(['message' => 'Choose exactly one access target.'], 422);
+        }
         $target = isset($data['agent_id']) ? Agent::query()->findOrFail($data['agent_id']) : User::query()->findOrFail($data['user_id']);
-        $this->access->setDirectPermission($actor, $target, Permission::query()->findOrFail($data['permission_id']), $data['effect'] ?? 'allow', $data['starts_at'] ?? null, $data['ends_at'] ?? null);
+        try {
+            $this->access->setDirectPermission($actor, $target, Permission::query()->findOrFail($data['permission_id']), $data['effect'] ?? 'allow', $data['starts_at'] ?? null, $data['ends_at'] ?? null);
+        } catch (\RuntimeException) {
+            return response()->json(['message' => 'The access change is not permitted.'], 403);
+        }
 
         return response()->json(['updated' => true]);
     }

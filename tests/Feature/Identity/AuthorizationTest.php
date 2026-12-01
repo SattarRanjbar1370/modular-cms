@@ -65,4 +65,56 @@ class AuthorizationTest extends TestCase
         app(AccessManagementService::class)->setDirectPermission($owner, $subject, $permission, 'deny');
         $this->assertFalse($authorization->allows($subject, 'posts.view'));
     }
+
+    public function test_non_owner_cannot_change_owner_or_self_access(): void
+    {
+        $owner = User::factory()->create();
+        app(OwnershipService::class)->establish($owner);
+        $manager = User::factory()->create();
+        $access = app(AccessManagementService::class);
+        $access->assignRole($owner, $manager, Role::where('slug', 'manager')->firstOrFail());
+        $access->setDirectPermission($owner, $manager, Permission::where('slug', 'roles.assign')->firstOrFail());
+
+        try {
+            $access->assignRole($manager, $owner, Role::where('slug', 'viewer')->firstOrFail());
+            $this->fail('A non-owner changed the owner access.');
+        } catch (RuntimeException) {
+            $this->assertTrue(true);
+        }
+
+        try {
+            $access->setDirectPermission($manager, $manager, Permission::where('slug', 'posts.view')->firstOrFail());
+            $this->fail('A non-owner changed its own access.');
+        } catch (RuntimeException) {
+            $this->assertTrue(true);
+        }
+    }
+
+    public function test_non_owner_cannot_modify_an_account_with_a_higher_permission_ceiling(): void
+    {
+        $owner = User::factory()->create();
+        app(OwnershipService::class)->establish($owner);
+        $manager = User::factory()->create();
+        $administrator = User::factory()->create();
+        $access = app(AccessManagementService::class);
+        $access->assignRole($owner, $manager, Role::where('slug', 'manager')->firstOrFail());
+        $access->setDirectPermission($owner, $manager, Permission::where('slug', 'roles.assign')->firstOrFail());
+        $access->assignRole($owner, $administrator, Role::where('slug', 'administrator')->firstOrFail());
+
+        $this->expectException(RuntimeException::class);
+        $access->assignRole($manager, $administrator, Role::where('slug', 'viewer')->firstOrFail());
+    }
+
+    public function test_non_owner_cannot_create_a_custom_role_for_another_subject_type(): void
+    {
+        $owner = User::factory()->create();
+        app(OwnershipService::class)->establish($owner);
+        $manager = User::factory()->create();
+        $access = app(AccessManagementService::class);
+        $access->assignRole($owner, $manager, Role::where('slug', 'manager')->firstOrFail());
+        $access->setDirectPermission($owner, $manager, Permission::where('slug', 'roles.create')->firstOrFail());
+
+        $this->expectException(RuntimeException::class);
+        $access->createCustomRole($manager, ['name' => 'Agent Role', 'slug' => 'agent-role', 'subject_type' => 'agent']);
+    }
 }

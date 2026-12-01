@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\CheckPermission;
+use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\EnsureOwner;
 use App\Http\Middleware\OperationRateLimit;
 use App\Http\Middleware\RequireRecentAuthentication;
@@ -22,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'permission' => CheckPermission::class,
             'owner' => EnsureOwner::class,
+            'active.user' => EnsureActiveUser::class,
             'recent.auth' => RequireRecentAuthentication::class,
             'operation.limit' => OperationRateLimit::class,
         ]);

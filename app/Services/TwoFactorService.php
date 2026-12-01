@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\TwoFactorAuthentication;
 use App\Models\User;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use RuntimeException;
 
@@ -14,16 +16,22 @@ class TwoFactorService
     /** @return array{secret: string, recovery_codes: list<string>} */
     public function enable(User $user, string $secret, string $code): array
     {
+        $this->assertRecentAuthentication($user);
         if (! $this->verifyCode($secret, $code)) {
+            $this->events->record('two_factor.enable_failed', $user, false, ['reason' => 'invalid_code']);
+            $this->events->audit('two_factor.enable_failed', $user, $user, ['reason' => 'invalid_code']);
             throw new RuntimeException('The TOTP code is invalid.');
         }
 
         $recoveryCodes = collect(range(1, 8))->map(fn (): string => strtoupper(bin2hex(random_bytes(5))))->all();
-        TwoFactorAuthentication::updateOrCreate(
-            ['user_id' => $user->getKey()],
-            ['secret' => $secret, 'recovery_codes' => array_map(fn (string $value): string => Hash::make($value), $recoveryCodes), 'enabled_at' => now(), 'confirmed_at' => now()],
-        );
+        DB::transaction(function () use ($user, $secret, $recoveryCodes): void {
+            TwoFactorAuthentication::updateOrCreate(
+                ['user_id' => $user->getKey()],
+                ['secret' => $secret, 'recovery_codes' => array_map(fn (string $value): string => Hash::make($value), $recoveryCodes), 'enabled_at' => now(), 'confirmed_at' => now()],
+            );
+        });
         $this->events->record('two_factor.enabled', $user, true, [], $user);
+        $this->events->audit('two_factor.enabled', $user, $user);
 
         return ['secret' => $secret, 'recovery_codes' => $recoveryCodes];
     }
@@ -41,35 +49,47 @@ class TwoFactorService
 
     public function verifyForUser(User $user, string $code): bool
     {
-        $twoFactor = $user->twoFactorAuthentication;
-        if (! $twoFactor || ! $twoFactor->confirmed_at) {
-            return false;
-        }
-        if ($this->verifyCode((string) $twoFactor->secret, $code)) {
-            return true;
-        }
-
-        $remaining = [];
-        $matched = false;
-        foreach ($twoFactor->recovery_codes ?? [] as $hashedCode) {
-            if (! $matched && Hash::check($code, $hashedCode)) {
-                $matched = true;
-
-                continue;
+        return DB::transaction(function () use ($user, $code): bool {
+            $twoFactor = TwoFactorAuthentication::query()->where('user_id', $user->getKey())->lockForUpdate()->first();
+            if (! $twoFactor || ! $twoFactor->confirmed_at) {
+                return false;
             }
-            $remaining[] = $hashedCode;
-        }
-        if ($matched) {
-            $twoFactor->forceFill(['recovery_codes' => $remaining])->save();
-        }
+            if ($this->verifyCode((string) $twoFactor->secret, $code)) {
+                return true;
+            }
 
-        return $matched;
+            $remaining = [];
+            $matched = false;
+            foreach ($twoFactor->recovery_codes ?? [] as $hashedCode) {
+                if (! $matched && Hash::check($code, $hashedCode)) {
+                    $matched = true;
+
+                    continue;
+                }
+                $remaining[] = $hashedCode;
+            }
+            if ($matched) {
+                $twoFactor->forceFill(['recovery_codes' => $remaining])->save();
+            }
+
+            return $matched;
+        });
     }
 
-    public function disable(User $user): void
+    public function disable(User $user, string $code): void
     {
-        $user->twoFactorAuthentication?->delete();
+        $this->assertRecentAuthentication($user);
+        if (! $this->verifyForUser($user, $code)) {
+            $this->events->record('two_factor.disable_failed', $user, false, ['reason' => 'invalid_code']);
+            $this->events->audit('two_factor.disable_failed', $user, $user, ['reason' => 'invalid_code']);
+            throw new RuntimeException('The TOTP or recovery code is invalid.');
+        }
+
+        DB::transaction(function () use ($user): void {
+            $user->twoFactorAuthentication?->delete();
+        });
         $this->events->record('two_factor.disabled', $user, true, [], $user);
+        $this->events->audit('two_factor.disabled', $user, $user);
     }
 
     public function codeForSecret(string $secret, ?int $timestamp = null): string
@@ -120,5 +140,17 @@ class TwoFactorService
         }
 
         return $result;
+    }
+
+    private function assertRecentAuthentication(User $user): void
+    {
+        if (! app()->bound('request')) {
+            throw new RuntimeException('Recent password confirmation is required.');
+        }
+
+        if (! Auth::guard('web')->user()?->is($user)
+            || (int) session()->get('auth.password_confirmed_at', 0) < now()->subMinutes(15)->timestamp) {
+            throw new RuntimeException('Recent password confirmation is required.');
+        }
     }
 }

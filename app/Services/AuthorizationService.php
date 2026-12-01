@@ -14,11 +14,70 @@ class AuthorizationService
 {
     public function allows(User|Agent $actor, string $permission, ?ApiToken $token = null, ?string $resourceType = null, ?string $resourceId = null): bool
     {
+        $token ??= app()->bound('request') ? request()->attributes->get('api_token') : null;
+
+        return $this->evaluate($actor, $permission, $token, $resourceType, $resourceId);
+    }
+
+    public function allowsForAccount(User|Agent $actor, string $permission, ?string $resourceType = null, ?string $resourceId = null): bool
+    {
+        return $this->evaluate($actor, $permission, null, $resourceType, $resourceId);
+    }
+
+    public function canIssueTokenFor(User|Agent $actor, User|Agent $target): bool
+    {
+        if (! $actor->isAccessActive() || ! $target->isAccessActive()) {
+            return false;
+        }
+
+        if ($actor->is($target)) {
+            return $this->allows($actor, 'tokens.create');
+        }
+
+        $resourceType = $this->resourceType($target);
+        $resourceId = (string) $target->getKey();
+        if (! $this->allows($actor, 'tokens.create', null, $resourceType, $resourceId)) {
+            return false;
+        }
+
+        $managementPermission = $target instanceof User ? 'users.update' : 'agents.update';
+
+        return $this->allows($actor, $managementPermission, null, $resourceType, $resourceId);
+    }
+
+    public function canManageToken(User|Agent $actor, ApiToken $token, string $operationPermission): bool
+    {
+        $target = $token->tokenable;
+        if (! $target instanceof User && ! $target instanceof Agent) {
+            return false;
+        }
+
+        $resourceType = $this->resourceType($target);
+        $resourceId = (string) $target->getKey();
+        if (! $this->allows($actor, $operationPermission, null, $resourceType, $resourceId)) {
+            return false;
+        }
+
+        if ($actor->is($target)) {
+            return true;
+        }
+
+        $managementPermission = $target instanceof User ? 'users.update' : 'agents.update';
+
+        return $this->allows($actor, $managementPermission, null, $resourceType, $resourceId);
+    }
+
+    public function resourceType(User|Agent $subject): string
+    {
+        return $subject instanceof User ? 'user' : 'agent';
+    }
+
+    private function evaluate(User|Agent $actor, string $permission, ?ApiToken $token, ?string $resourceType, ?string $resourceId): bool
+    {
         if (! $actor->isAccessActive()) {
             return false;
         }
 
-        $token ??= app()->bound('request') ? request()->attributes->get('api_token') : null;
         if ($token instanceof ApiToken && ! $this->tokenMayBeUsed($token, $actor)) {
             return false;
         }
@@ -63,7 +122,9 @@ class AuthorizationService
     public function effectivePermissions(User|Agent $actor, ?ApiToken $token = null): array
     {
         return Permission::query()->pluck('slug')->filter(
-            fn (string $permission): bool => $this->allows($actor, $permission, $token),
+            fn (string $permission): bool => $token instanceof ApiToken
+                ? $this->allows($actor, $permission, $token)
+                : $this->allowsForAccount($actor, $permission),
         )->values()->all();
     }
 
@@ -113,10 +174,20 @@ class AuthorizationService
 
     private function tokenMayBeUsed(ApiToken $token, User|Agent $actor): bool
     {
-        return $token->isUsable()
-            && $token->tokenable_type === $actor->getMorphClass()
-            && (int) $token->tokenable_id === (int) $actor->getAuthIdentifier()
-            && (! $token->allowed_ips || in_array(request()->ip(), $token->allowed_ips, true));
+        if (! $token->isUsable()) {
+            return false;
+        }
+
+        if ($token->tokenable_type !== $actor->getMorphClass()
+            || (int) $token->tokenable_id !== (int) $actor->getAuthIdentifier()) {
+            return false;
+        }
+
+        if (! $token->allowed_ips) {
+            return true;
+        }
+
+        return app()->bound('request') && in_array(request()->ip(), $token->allowed_ips, true);
     }
 
     private function tokenAllows(?ApiToken $token, string $permission): bool
@@ -159,9 +230,13 @@ class AuthorizationService
 
     private function windowIsActive(?string $startsAt, ?string $endsAt): bool
     {
-        $now = now();
+        try {
+            $now = now();
 
-        return (! $startsAt || Carbon::parse($startsAt)->lessThanOrEqualTo($now))
-            && (! $endsAt || Carbon::parse($endsAt)->greaterThanOrEqualTo($now));
+            return (! $startsAt || Carbon::parse($startsAt)->lessThanOrEqualTo($now))
+                && (! $endsAt || Carbon::parse($endsAt)->greaterThanOrEqualTo($now));
+        } catch (\Throwable) {
+            return false;
+        }
     }
 }

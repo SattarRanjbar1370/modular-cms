@@ -43,7 +43,11 @@ class AgentController extends Controller
     {
         $actor = $request->user('api');
         abort_unless($actor instanceof User || $actor instanceof Agent, 401);
-        $this->agents->suspend($actor, $agent);
+        try {
+            $this->agents->suspend($actor, $agent);
+        } catch (\RuntimeException) {
+            return response()->json(['message' => 'The agent operation is not permitted.'], 403);
+        }
 
         return response()->json(['suspended' => true]);
     }
@@ -52,7 +56,11 @@ class AgentController extends Controller
     {
         $actor = $request->user('api');
         abort_unless($actor instanceof User || $actor instanceof Agent, 401);
-        $this->agents->activate($actor, $agent);
+        try {
+            $this->agents->activate($actor, $agent);
+        } catch (\RuntimeException) {
+            return response()->json(['message' => 'The agent operation is not permitted.'], 403);
+        }
 
         return response()->json(['active' => true]);
     }

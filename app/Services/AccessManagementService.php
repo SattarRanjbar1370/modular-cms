@@ -21,6 +21,7 @@ class AccessManagementService
     {
         $this->assertEffect($effect);
         $this->assertCanManage($actor, 'roles.assign');
+        $this->assertTargetCanBeManaged($actor, $target);
 
         if ($role->is_owner_role || $role->subject_type !== ($target instanceof User ? 'human' : 'agent')) {
             throw new RuntimeException('This role cannot be assigned to the selected account.');
@@ -33,31 +34,36 @@ class AccessManagementService
             }
         }
 
-        $table = $target instanceof User ? 'role_user' : 'role_agent';
-        $column = $target instanceof User ? 'user_id' : 'agent_id';
-        DB::table($table)->updateOrInsert(
-            [$column => $target->getKey(), 'role_id' => $role->getKey()],
-            ['effect' => $effect, 'starts_at' => null, 'ends_at' => null],
-        );
-        $this->events->audit('access.role_assigned', $actor, $target, ['role_id' => $role->getKey(), 'effect' => $effect]);
+        DB::transaction(function () use ($actor, $target, $role, $effect): void {
+            $table = $target instanceof User ? 'role_user' : 'role_agent';
+            $column = $target instanceof User ? 'user_id' : 'agent_id';
+            DB::table($table)->updateOrInsert(
+                [$column => $target->getKey(), 'role_id' => $role->getKey()],
+                ['effect' => $effect, 'starts_at' => null, 'ends_at' => null],
+            );
+            $this->events->audit('access.role_assigned', $actor, $target, ['role_id' => $role->getKey(), 'effect' => $effect]);
+        });
     }
 
     public function setDirectPermission(User|Agent $actor, User|Agent $target, Permission $permission, string $effect = 'allow', ?string $startsAt = null, ?string $endsAt = null): void
     {
         $this->assertEffect($effect);
         $this->assertCanManage($actor, 'permissions.assign');
+        $this->assertTargetCanBeManaged($actor, $target);
 
-        if ($permission->is_owner_only || (! $this->authorization->isOwner($actor) && $effect === 'allow' && ! $this->authorization->allows($actor, $permission->slug))) {
+        if ($permission->is_owner_only || ($effect === 'allow' && ! $this->authorization->allows($actor, $permission->slug))) {
             throw new RuntimeException('The actor cannot grant this permission.');
         }
 
-        $table = $target instanceof User ? 'user_permissions' : 'agent_permissions';
-        $column = $target instanceof User ? 'user_id' : 'agent_id';
-        DB::table($table)->updateOrInsert(
-            [$column => $target->getKey(), 'permission_id' => $permission->getKey()],
-            ['effect' => $effect, 'scope_json' => null, 'starts_at' => $startsAt, 'ends_at' => $endsAt, 'updated_at' => now(), 'created_at' => now()],
-        );
-        $this->events->audit('access.direct_permission_changed', $actor, $target, ['permission' => $permission->slug, 'effect' => $effect]);
+        DB::transaction(function () use ($actor, $target, $permission, $effect, $startsAt, $endsAt): void {
+            $table = $target instanceof User ? 'user_permissions' : 'agent_permissions';
+            $column = $target instanceof User ? 'user_id' : 'agent_id';
+            DB::table($table)->updateOrInsert(
+                [$column => $target->getKey(), 'permission_id' => $permission->getKey()],
+                ['effect' => $effect, 'scope_json' => null, 'starts_at' => $startsAt, 'ends_at' => $endsAt, 'updated_at' => now(), 'created_at' => now()],
+            );
+            $this->events->audit('access.direct_permission_changed', $actor, $target, ['permission' => $permission->slug, 'effect' => $effect]);
+        });
     }
 
     public function createCustomRole(User|Agent $actor, array $attributes): Role
@@ -66,6 +72,9 @@ class AccessManagementService
         $subjectType = $attributes['subject_type'] ?? ($actor instanceof User ? 'human' : 'agent');
         if (! in_array($subjectType, ['human', 'agent'], true)) {
             throw new InvalidArgumentException('Invalid role subject type.');
+        }
+        if (! $this->authorization->isOwner($actor) && $subjectType !== ($actor instanceof User ? 'human' : 'agent')) {
+            throw new RuntimeException('The actor cannot create a role for another subject type.');
         }
 
         $role = Role::create([
@@ -87,14 +96,45 @@ class AccessManagementService
         if ($role->is_system || $role->is_owner_role) {
             throw new RuntimeException('System and owner roles cannot be deleted.');
         }
-        $role->delete();
-        $this->events->audit('access.role_deleted', $actor, $role);
+        if ($role->users()->whereHas('ownerRecord')->exists()) {
+            throw new RuntimeException('A role assigned to the owner cannot be deleted.');
+        }
+        if (! $this->authorization->isOwner($actor)) {
+            foreach ($role->permissions()->wherePivot('effect', 'allow')->get() as $permission) {
+                if ($permission->is_owner_only || ! $this->authorization->allows($actor, $permission->slug)) {
+                    throw new RuntimeException('The actor cannot delete a role beyond its permission ceiling.');
+                }
+            }
+        }
+        DB::transaction(function () use ($actor, $role): void {
+            $role->delete();
+            $this->events->audit('access.role_deleted', $actor, $role);
+        });
     }
 
     private function assertCanManage(User|Agent $actor, string $permission): void
     {
         if (! $this->authorization->allows($actor, $permission)) {
             throw new RuntimeException('The actor is not authorized for this access-management operation.');
+        }
+    }
+
+    private function assertTargetCanBeManaged(User|Agent $actor, User|Agent $target): void
+    {
+        if ($this->authorization->isOwner($target)) {
+            throw new RuntimeException('Owner access must be changed through the ownership workflow.');
+        }
+        if ($actor->is($target)) {
+            throw new RuntimeException('An account cannot change its own access through delegation.');
+        }
+        if ($this->authorization->isOwner($actor)) {
+            return;
+        }
+
+        foreach ($this->authorization->effectivePermissions($target) as $permission) {
+            if (! $this->authorization->allows($actor, $permission)) {
+                throw new RuntimeException('The actor cannot manage an account with a higher permission ceiling.');
+            }
         }
     }
 

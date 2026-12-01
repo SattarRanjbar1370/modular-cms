@@ -54,10 +54,23 @@ class SecurityEventService
 
     private function safeMetadata(array $metadata): array
     {
-        foreach (['password', 'password_confirmation', 'token', 'token_hash', 'secret', 'recovery_codes', 'authorization'] as $key) {
-            unset($metadata[$key]);
-        }
+        $sensitiveKeys = ['password', 'password_confirmation', 'token', 'token_hash', 'plain_text_token', 'secret', 'recovery_codes', 'authorization', 'otp', 'code'];
 
-        return $metadata;
+        $sanitize = function (mixed $value) use (&$sanitize, $sensitiveKeys): mixed {
+            if (! is_array($value)) {
+                return $value;
+            }
+            $result = [];
+            foreach ($value as $key => $nestedValue) {
+                if (in_array(strtolower((string) $key), $sensitiveKeys, true)) {
+                    continue;
+                }
+                $result[$key] = $sanitize($nestedValue);
+            }
+
+            return $result;
+        };
+
+        return $sanitize($metadata);
     }
 }

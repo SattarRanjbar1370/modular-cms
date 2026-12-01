@@ -37,17 +37,21 @@ class UserAccountService
             throw new RuntimeException('The system owner cannot be suspended.');
         }
 
-        $target->forceFill(['status' => 'suspended', 'suspended_at' => now()])->save();
-        $target->apiTokens()->update(['revoked_at' => now()]);
-        DB::table('sessions')->where('user_id', $target->getKey())->delete();
-        $this->events->audit('user.suspended', $actor, $target);
+        DB::transaction(function () use ($actor, $target): void {
+            $target->forceFill(['status' => 'suspended', 'suspended_at' => now()])->save();
+            $target->apiTokens()->update(['revoked_at' => now()]);
+            DB::table('sessions')->where('user_id', $target->getKey())->delete();
+            $this->events->audit('user.suspended', $actor, $target);
+        });
     }
 
     public function activate(User|Agent $actor, User $target): void
     {
         $this->assert($actor, 'users.update');
-        $target->forceFill(['status' => 'active', 'suspended_at' => null])->save();
-        $this->events->audit('user.activated', $actor, $target);
+        DB::transaction(function () use ($actor, $target): void {
+            $target->forceFill(['status' => 'active', 'suspended_at' => null])->save();
+            $this->events->audit('user.activated', $actor, $target);
+        });
     }
 
     public function disable(User|Agent $actor, User $target): void
@@ -56,10 +60,12 @@ class UserAccountService
         if (app(OwnershipService::class)->isOwner($target)) {
             throw new RuntimeException('The system owner cannot be disabled.');
         }
-        $target->forceFill(['status' => 'disabled'])->save();
-        $target->apiTokens()->update(['revoked_at' => now()]);
-        DB::table('sessions')->where('user_id', $target->getKey())->delete();
-        $this->events->audit('user.disabled', $actor, $target);
+        DB::transaction(function () use ($actor, $target): void {
+            $target->forceFill(['status' => 'disabled'])->save();
+            $target->apiTokens()->update(['revoked_at' => now()]);
+            DB::table('sessions')->where('user_id', $target->getKey())->delete();
+            $this->events->audit('user.disabled', $actor, $target);
+        });
     }
 
     private function assert(User|Agent $actor, string $permission): void

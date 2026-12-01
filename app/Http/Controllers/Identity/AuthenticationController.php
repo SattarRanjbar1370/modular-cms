@@ -39,11 +39,19 @@ class AuthenticationController extends Controller
 
             return response()->json(['message' => 'The provided credentials are invalid.'], 401);
         }
-        RateLimiter::clear($key);
+
+        if ($result['two_factor_locked']) {
+            return response()->json(['message' => 'The two-factor challenge is temporarily locked.'], 429)
+                ->header('Retry-After', (string) $this->authentication->twoFactorRetryAfter());
+        }
 
         if ($result['requires_two_factor']) {
+            RateLimiter::hit($key, 60);
+
             return response()->json(['requires_two_factor' => true], 202);
         }
+
+        RateLimiter::clear($key);
 
         return response()->json(['user' => $this->userPayload($result['user'])]);
     }
@@ -51,12 +59,17 @@ class AuthenticationController extends Controller
     public function verifyTwoFactor(Request $request): JsonResponse
     {
         $data = $request->validate(['code' => ['required', 'string', 'min:6', 'max:20']]);
-        $user = $this->authentication->completeTwoFactor($data['code']);
-        if (! $user) {
+        $result = $this->authentication->completeTwoFactor($data['code']);
+        if (! $result['user']) {
+            if ($result['locked']) {
+                return response()->json(['message' => 'The two-factor challenge is temporarily locked.'], 429)
+                    ->header('Retry-After', (string) $this->authentication->twoFactorRetryAfter());
+            }
+
             return response()->json(['message' => 'The two-factor code is invalid.'], 401);
         }
 
-        return response()->json(['user' => $this->userPayload($user)]);
+        return response()->json(['user' => $this->userPayload($result['user'])]);
     }
 
     public function logout(): JsonResponse
@@ -105,7 +118,11 @@ class AuthenticationController extends Controller
         $user = $request->user('web');
         abort_unless($user instanceof User, 401);
         $data = $request->validate(['secret' => ['required', 'string'], 'code' => ['required', 'digits:6']]);
-        $result = $this->twoFactor->enable($user, $data['secret'], $data['code']);
+        try {
+            $result = $this->twoFactor->enable($user, $data['secret'], $data['code']);
+        } catch (\RuntimeException) {
+            return response()->json(['message' => 'The TOTP code is invalid.'], 422);
+        }
 
         return response()->json(['enabled' => true, 'secret' => $result['secret'], 'recovery_codes' => $result['recovery_codes']]);
     }
@@ -114,7 +131,12 @@ class AuthenticationController extends Controller
     {
         $user = $request->user('web');
         abort_unless($user instanceof User, 401);
-        $this->twoFactor->disable($user);
+        $data = $request->validate(['code' => ['required', 'string', 'min:6', 'max:20']]);
+        try {
+            $this->twoFactor->disable($user, $data['code']);
+        } catch (\RuntimeException) {
+            return response()->json(['message' => 'The TOTP or recovery code is invalid.'], 422);
+        }
 
         return response()->json(['enabled' => false]);
     }

@@ -7,15 +7,14 @@ use App\Models\Agent;
 use App\Models\ApiToken;
 use App\Models\User;
 use App\Services\ApiTokenService;
-use App\Services\AuthorizationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use InvalidArgumentException;
 
 class TokenController extends Controller
 {
     public function __construct(
         private readonly ApiTokenService $tokens,
-        private readonly AuthorizationService $authorization,
     ) {}
 
     public function store(Request $request): JsonResponse
@@ -28,18 +27,40 @@ class TokenController extends Controller
             'abilities.*' => ['string', 'max:100'],
             'expires_at' => ['nullable', 'date', 'after:now'],
             'resource_scopes' => ['nullable', 'array'],
+            'user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'agent_id' => ['nullable', 'integer', 'exists:agents,id'],
+            'allowed_ips' => ['nullable', 'array', 'max:50'],
+            'allowed_ips.*' => ['ip'],
+            'rate_limit_per_minute' => ['nullable', 'integer', 'min:1', 'max:1000000'],
+            'operation_limit' => ['nullable', 'integer', 'min:1', 'max:1000000'],
+            'operation_window_seconds' => ['nullable', 'integer', 'min:1', 'max:1000000'],
         ]);
+        if (isset($data['user_id'], $data['agent_id'])) {
+            return response()->json(['message' => 'Choose only one token target.'], 422);
+        }
         $target = $actor;
-        if ($request->filled('agent_id')) {
+        if (isset($data['user_id'])) {
+            $target = User::query()->findOrFail($data['user_id']);
+        } elseif (isset($data['agent_id'])) {
             $target = Agent::query()->findOrFail($request->integer('agent_id'));
-            if (! $this->authorization->allows($actor, 'agents.view')) {
-                abort(403);
-            }
         }
         try {
-            $result = $this->tokens->issue($target, $data['name'], $data['abilities'], $data['expires_at'] ?? null, $data['resource_scopes'] ?? null, $actor instanceof User ? $actor : null);
-        } catch (\Throwable $exception) {
-            return response()->json(['message' => $exception->getMessage()], 422);
+            $result = $this->tokens->issue(
+                $target,
+                $data['name'],
+                $data['abilities'],
+                $data['expires_at'] ?? null,
+                $data['resource_scopes'] ?? null,
+                $actor,
+                [
+                    'allowed_ips' => $data['allowed_ips'] ?? null,
+                    'rate_limit_per_minute' => $data['rate_limit_per_minute'] ?? null,
+                    'operation_limit' => $data['operation_limit'] ?? null,
+                    'operation_window_seconds' => $data['operation_window_seconds'] ?? null,
+                ],
+            );
+        } catch (InvalidArgumentException) {
+            return response()->json(['message' => 'The token request is invalid.'], 422);
         }
 
         return response()->json([
@@ -54,9 +75,6 @@ class TokenController extends Controller
     {
         $actor = $request->user('api');
         abort_unless($actor instanceof User || $actor instanceof Agent, 401);
-        if (! $this->authorization->allows($actor, 'tokens.revoke')) {
-            abort(403);
-        }
         $this->tokens->revoke($token, $actor);
 
         return response()->json(['revoked' => true]);
@@ -66,12 +84,11 @@ class TokenController extends Controller
     {
         $actor = $request->user('api');
         abort_unless($actor instanceof User || $actor instanceof Agent, 401);
-        if (! $this->authorization->allows($actor, 'tokens.rotate')) {
-            abort(403);
+        try {
+            $result = $this->tokens->rotate($token, $actor);
+        } catch (InvalidArgumentException) {
+            return response()->json(['message' => 'The token cannot be rotated.'], 422);
         }
-        $target = $token->tokenable;
-        abort_unless($target instanceof User || $target instanceof Agent, 404);
-        $result = $this->tokens->rotate($token, $target, $actor instanceof User ? $actor : null);
 
         return response()->json(['token' => $result['plain_text_token'], 'token_id' => $result['model']->getKey()], 201);
     }

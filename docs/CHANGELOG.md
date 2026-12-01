@@ -1,5 +1,20 @@
 # تغییرات
 
+## Unreleased — Phase 2.1.1 Security Hardening — 2026-12-01
+
+### Added
+
+- کنترل Service-level برای مالکیت و سقف مجوز ایجاد، revoke و rotate توکن؛
+- اعتبارسنجی token abilities، resource scopes، allowed IP و محدودیت‌های عملیاتی؛
+- چالش دومرحله‌ای دارای TTL، سقف تلاش و قفل موقت؛
+- Middleware بررسی وضعیت فعال نشست‌های web و resource-aware permission checks؛
+- تست‌های امنیتی برای IDOR، privilege escalation، token lifecycle، TOTP و نشست تعلیق‌شده.
+
+### Changed
+
+- عملیات حساس دسترسی، حساب و rotation توکن transaction و Audit Log دارند؛
+- مستندات امنیت، احراز هویت، مجوزدهی و هویت با hardening جدید به‌روزرسانی شد.
+
 ## Unreleased — Local Development Setup — 2026-12-01
 
 ### Added

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Agent;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -38,16 +39,20 @@ class AgentService
     public function suspend(User|Agent $actor, Agent $target): void
     {
         $this->assert($actor, 'agents.suspend');
-        $target->forceFill(['status' => 'suspended', 'suspended_at' => now()])->save();
-        $target->apiTokens()->update(['revoked_at' => now()]);
-        $this->events->audit('agent.suspended', $actor, $target);
+        DB::transaction(function () use ($actor, $target): void {
+            $target->forceFill(['status' => 'suspended', 'suspended_at' => now()])->save();
+            $target->apiTokens()->update(['revoked_at' => now()]);
+            $this->events->audit('agent.suspended', $actor, $target);
+        });
     }
 
     public function activate(User|Agent $actor, Agent $target): void
     {
         $this->assert($actor, 'agents.update');
-        $target->forceFill(['status' => 'active', 'suspended_at' => null])->save();
-        $this->events->audit('agent.activated', $actor, $target);
+        DB::transaction(function () use ($actor, $target): void {
+            $target->forceFill(['status' => 'active', 'suspended_at' => null])->save();
+            $this->events->audit('agent.activated', $actor, $target);
+        });
     }
 
     private function assert(User|Agent $actor, string $permission): void
