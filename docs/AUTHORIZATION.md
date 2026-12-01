@@ -2,7 +2,7 @@
 
 ## اصل تصمیم
 
-مجوزها deny-by-default هستند. AuthorizationService وضعیت حساب، زمان اعتبار، roleها، grant مستقیم، deny صریح، توانایی token و resource scope را در سمت سرور بررسی می‌کند. Middleware برای route و Gate برای بررسی استاندارد Laravel به همین سرویس متصل هستند.
+مجوزها deny-by-default هستند. AuthorizationService وضعیت حساب، زمان اعتبار، roleها، grant مستقیم، deny صریح، توانایی token و resource scope را در سمت سرور بررسی می‌کند. Middleware برای route، Policyهای User/Agent و Gate برای بررسی استاندارد Laravel به همین سرویس متصل هستند.
 
 ترتیب مؤثر:
 
