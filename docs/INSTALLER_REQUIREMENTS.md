@@ -1,6 +1,16 @@
 # نیازمندی‌های Installer و Updater آینده
 
-این سند فقط قرارداد و بررسی آمادگی است؛ در فاز ۲.۴ هیچ Installer یا Updater ساخته نشده است.
+این سند قرارداد کلی Installer/Updater و وضعیت اجرای آن‌ها را نگه می‌دارد. در فاز ۳.۱ فقط bootstrap مستقل و Diagnostics محیط پیاده‌سازی شده است؛ اتصال دیتابیس، اجرای SQL، owner، updater و recovery هنوز ساخته نشده‌اند.
+
+## وضعیت فاز ۳.۱
+
+- bootstrap مستقل بدون Laravel، vendor، Composer، Node.js یا Artisan؛
+- entry point عمومی محدود در `public/installer/index.php`؛
+- Setup Token هش‌شده، نشست محدود، CSRF، rate limit و lock اتمیک؛
+- state و session خارج از public با ذخیره‌سازی اتمیک؛
+- بررسی نسخه PHP، extensionها، رمزنگاری، filesystem، document root، public exposure، limits و shared-host compatibility؛
+- اجرای Diagnostics در مرورگر و ثبت خلاصه نتیجه؛
+- اتصال دیتابیس به‌صورت عمدی `skipped` است و هیچ SQL یا Migration از مسیر نصاب اجرا نمی‌شود.
 
 ## محیط پایه
 

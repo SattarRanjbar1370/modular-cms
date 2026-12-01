@@ -1,0 +1,33 @@
+# امنیت نصاب مستقل
+
+## Setup Token
+
+- token خام در فایل، دیتابیس، URL، query string، log یا repository ذخیره نمی‌شود؛
+- فقط hash مقاوم به brute-force در `storage/installer/setup-token.hash` نگه‌داری می‌شود؛
+- ابزار تولید token در `installer/bin` قرار دارد و نباید از مسیر وب اجرا شود؛
+- پس از انتقال hash به هاست، مقدار خام باید از یادداشت‌ها و خروجی‌های قابل دسترسی حذف شود؛
+- فایل hash باید خارج از `public_html` و با دسترسی محدود نگه‌داری شود؛
+- token پیش‌فرض یا حساب پیش‌فرض وجود ندارد.
+
+## نشست و عملیات
+
+- cookie نشست `HttpOnly`، `SameSite=Strict` و در HTTPS دارای `Secure` است؛
+- نشست پس از ورود regenerate می‌شود و عمر محدودی دارد؛
+- login به CSRF و rate limit وابسته است؛
+- اجرای Diagnostics با lock فایل و `flock` از اجرای هم‌زمان جلوگیری می‌کند؛
+- lock، state، attempt counter و session در مسیر خارج از public و با نوشتن اتمیک ذخیره می‌شوند؛
+- جزئیات Diagnostics فقط پس از احراز Setup Token در همان نشست نمایش داده می‌شود؛
+- پاسخ‌ها CSP، `nosniff`، `X-Frame-Options`، `Referrer-Policy` و cache-control محافظتی دارند؛
+- همه متن‌های نمایش‌داده‌شده از مسیر escape عبور می‌کنند.
+
+## مرز عمومی و مسیرها
+
+فقط `public/installer/index.php` و assetهای عمومی مجازند در document root باشند. `app`، `bootstrap`، `config`، `database`، `vendor`، `.env`، `storage` و سورس داخلی نصاب نباید از وب قابل دریافت باشند. Path Guard مسیرهای state را داخل storage معتبر نگه می‌دارد و symlink را برای این مسیرها رد می‌کند.
+
+## محدودیت فاز
+
+این فاز هنوز دیتابیس را باز نمی‌کند، SQL اجرا نمی‌کند، owner نمی‌سازد و نصب را تکمیل نمی‌کند. بنابراین credential دیتابیس، `APP_KEY` و secretهای Laravel نباید از مسیر نصاب فاز ۳.۱ دریافت یا تغییر داده شوند.
+
+## استقرار امن
+
+قبل از استفاده روی هاست واقعی، HTTPS، document root، مجوز فایل‌ها، backup و سیاست دسترسی File Manager باید جداگانه بررسی شوند. اگر جداسازی public/private یا حفاظت فایل‌های حساس قابل تضمین نباشد، Diagnostics باید شکست بخورد و نصب ادامه پیدا نکند.

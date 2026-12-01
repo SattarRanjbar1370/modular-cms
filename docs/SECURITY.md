@@ -72,3 +72,13 @@ Password reset از broker Laravel استفاده می‌کند، اما notific
 - عناصر HTML ناشناخته پیش از unwrap شدن به‌صورت بازگشتی پاک‌سازی می‌شوند تا script یا event handler تو‌در‌تو از traversal عبور نکند؛
 - قرارداد Theme فقط داده عمومی و منتشرشده را مصرف می‌کند و قراردادهای Media، Comments، Messages و Analytics تا زمان implementation دارای side effect نیستند؛
 - سیاست slug قدیمی در این فاز همچنان 404 است و redirect 301 فقط در Roadmap باقی می‌ماند.
+
+## نصاب مستقل فاز ۳.۱
+
+- نصاب مستقل به Laravel، Composer، Node.js، Artisan یا دیتابیس وابسته نیست؛
+- فقط entry point عمومی در `public/installer/index.php` مجاز است و سورس داخلی، state، session، lock و Setup Token hash خارج از public قرار می‌گیرند؛
+- Setup Token خام ذخیره یا log نمی‌شود و login با CSRF، rate limit، نشست محدود و regenerate محافظت می‌شود؛
+- Diagnostics با lock اتمیک اجرا می‌شود و هم‌زمانی عملیات را رد می‌کند؛
+- پاسخ‌های نصاب headerهای امنیتی و escape خروجی دارند؛
+- در نبود جداسازی public/private یا وجود فایل PHP داخلی در مسیر عمومی، بررسی بحرانی شکست می‌خورد؛
+- فاز ۳.۱ هیچ اتصال دیتابیس، SQL، migration، owner یا `APP_KEY` را اجرا یا تغییر نمی‌دهد.

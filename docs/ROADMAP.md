@@ -48,7 +48,17 @@
 - بررسی امنیت HTML تو‌در‌تو و تست یکپارچگی هسته؛
 - SQL نسخه 0005 برای metadata رجیستری ماژول.
 
-## فاز ۳ — نصاب مستقل
+## فاز ۳.۱ — Bootstrap مستقل و Diagnostics محیط
+
+وضعیت: پیاده‌سازی‌شده و آماده بررسی کاربر.
+
+- bootstrap مستقل بدون Laravel و vendor؛
+- Setup Token، نشست امن، CSRF، rate limit و lock؛
+- بررسی نسخه PHP، extensionها، crypto، filesystem، document root، public exposure و محدودیت‌های PHP؛
+- صفحه مستقل نصاب با وضعیت‌های اولیه و نمایش نتایج پس از احراز؛
+- بدون اتصال یا تغییر دیتابیس.
+
+## فاز ۳.۲ تا ۳.۴ — تکمیل نصاب مستقل
 
 diagnostics محیط، اتصال MySQL، schema runner و ساخت نخستین owner.
 

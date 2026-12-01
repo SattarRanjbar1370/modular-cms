@@ -19,6 +19,10 @@
 !/storage/framework/testing/.gitignore
 /storage/framework/views/*
 !/storage/framework/views/.gitignore
+/storage/installer/*.json
+/storage/installer/*.hash
+/storage/installer/*.lock
+/storage/installer/sessions/
 /storage/logs/*
 !/storage/logs/.gitignore
 /backups/

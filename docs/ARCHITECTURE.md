@@ -60,6 +60,12 @@ API هویت از /api/v1 شروع می‌شود و با API token احراز م
 
 installer و updater از این مسیر مستقل‌اند و در صورت شکست bootstrap نیز باید بتوانند diagnostics و recovery محدود را اجرا کنند.
 
+## Bootstrap مستقل فاز ۳.۱
+
+نصاب مستقل در `installer/` قرار دارد و با autoloader محدود خودش اجرا می‌شود. ورودی عمومی فقط `public/installer/index.php` است؛ state، session، lock و hash Setup Token در `storage/installer` خارج از public نگه‌داری می‌شوند. این بخش عمداً Laravel و دیتابیس را boot نمی‌کند تا بتواند خرابی محیط یا bootstrap اصلی را گزارش کند.
+
+فاز ۳.۱ فقط Diagnostics محیط، احراز اپراتور با Setup Token و state اولیه را فراهم می‌کند. اتصال MySQL، اجرای SQL نسخه‌دار، ساخت owner، backup، recovery و updater به فازهای بعد موکول شده‌اند.
+
 ## تصمیم‌های فاز اول و ۲.۱
 
 - MySQL/MariaDB به‌عنوان datastore اصلی؛

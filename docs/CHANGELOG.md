@@ -1,5 +1,28 @@
 # تغییرات
 
+## Unreleased — Phase 3.1 Independent Installer Bootstrap — 2026-12-02
+
+### Added
+
+- bootstrap مستقل نصاب، autoloader محدود و entry point عمومی در `public/installer/index.php`؛
+- Setup Token هش‌شده، session محدود، CSRF، rate limit و installation lock؛
+- state machine اولیه برای وضعیت Diagnostics؛
+- بررسی مستقل PHP، extensionها، crypto، filesystem، document root، public exposure، limits و سازگاری هاست اشتراکی؛
+- ابزار محلی تولید Setup Token و مستندات معماری، Diagnostics و امنیت نصاب؛
+- تست‌های standalone بدون vendor و تست خطای extension در `php -n`.
+
+### Security
+
+- نگه‌داری state و credential hash خارج از public با ذخیره‌سازی اتمیک؛
+- جلوگیری از اجرای Diagnostics هم‌زمان و محدودسازی تلاش‌های ورود؛
+- اصلاح تشخیص public exposure برای اجازه دادن به entry point عمومی نصاب و رد PHP داخلی اضافی؛
+- عدم اتصال دیتابیس، اجرای SQL، تغییر `APP_KEY` یا ساخت owner در این فاز.
+
+### Tests
+
+- تست browser برای ورود Setup Token، اجرای Diagnostics، نمایش نتیجه و خروج امن؛
+- تست unit برای bootstrap مستقل، token، state و lock.
+
 ## Unreleased — Phase 2.4 Core Integration — 2026-12-02
 
 ### Added

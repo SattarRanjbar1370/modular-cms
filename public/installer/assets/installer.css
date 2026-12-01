@@ -1,0 +1,28 @@
+:root { color-scheme: light; font-family: Tahoma, Arial, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: #f3f6fb; color: #182230; }
+.shell { width: min(900px, calc(100% - 32px)); margin: 0 auto; padding: 44px 0 60px; }
+.brand { margin-bottom: 22px; }
+.eyebrow, .version, small, .hint { color: #657286; font-size: 13px; }
+h1 { margin: 8px 0; font-size: clamp(30px, 6vw, 52px); letter-spacing: -.04em; }
+h2 { margin-top: 0; }
+.card, .future-grid > div { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; box-shadow: 0 14px 34px rgba(24, 34, 48, .06); }
+.card { padding: 28px; }
+.card p { color: #566274; line-height: 1.9; }
+form { display: grid; gap: 10px; margin-top: 20px; }
+label { font-weight: 700; }
+input { width: 100%; padding: 12px 14px; border: 1px solid #ccd5e2; border-radius: 9px; font: inherit; }
+button { border: 0; border-radius: 9px; padding: 12px 18px; cursor: pointer; font: inherit; }
+.primary { background: #1769aa; color: #fff; }
+.logout { display: block; text-align: left; }
+.logout button { background: transparent; color: #657286; }
+.notice { padding: 12px 14px; border-radius: 9px; margin-bottom: 16px; }
+.notice.error { background: #fff0f0; color: #9e2f2f; }
+.notice.success { background: #eaf8ef; color: #18794e; }
+.status-line { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #edf0f5; }
+.checks { display: grid; gap: 10px; margin-top: 24px; }
+.check { padding: 14px; border-radius: 10px; background: #f7f9fc; border-right: 4px solid #9aa8ba; }
+.check-passed { border-color: #1c9a5b; }.check-warning { border-color: #d79519; }.check-failed { border-color: #c53b3b; }.check-skipped { border-color: #7c8a9d; }
+.check-heading { display: flex; justify-content: space-between; gap: 10px; }.check p { margin: 8px 0; font-size: 14px; }.check small { line-height: 1.8; }
+.future-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }.future-grid > div { padding: 18px; display: grid; gap: 8px; }.future-grid span { color: #1769aa; font-size: 13px; }.future-grid strong { font-size: 15px; }
+@media (max-width: 620px) { .shell { padding-top: 26px; }.future-grid { grid-template-columns: 1fr; } .card { padding: 22px; } }

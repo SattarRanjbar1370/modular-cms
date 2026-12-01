@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+
+use Installer\Diagnostics\EnvironmentDiagnostics;
+use Installer\Http\InstallerApplication;
+use Installer\Security\AttemptLimiter;
+use Installer\Security\InstallationLock;
+use Installer\Security\SessionManager;
+use Installer\Security\SetupTokenStore;
+use Installer\State\InstallationState;
+use Installer\Support\Paths;
+
+spl_autoload_register(static function (string $class): void {
+    $prefix = 'Installer\\';
+    if (! str_starts_with($class, $prefix)) {
+        return;
+    }
+
+    $relative = str_replace('\\', DIRECTORY_SEPARATOR, substr($class, strlen($prefix)));
+    $file = __DIR__.'/src/'.$relative.'.php';
+    if (is_file($file)) {
+        require_once $file;
+    }
+});
+
+$config = require __DIR__.'/config.php';
+$paths = new Paths(dirname(__DIR__));
+
+return new InstallerApplication(
+    $config,
+    $paths,
+    new SetupTokenStore($paths),
+    new InstallationState($paths),
+    new SessionManager($paths, (int) $config['session_ttl']),
+    new AttemptLimiter($paths, (int) $config['login_window'], (int) $config['login_attempts']),
+    new InstallationLock($paths),
+    new EnvironmentDiagnostics($paths, $config),
+);
