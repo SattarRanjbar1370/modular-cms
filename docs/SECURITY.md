@@ -63,3 +63,12 @@
 ## محدودیت فاز
 
 Password reset از broker Laravel استفاده می‌کند، اما notification و تجربه کامل پنل در فاز پنل تکمیل می‌شود. Installer، updater، backup/recovery عملیاتی، media و کنترل resource اختصاصی محتوا هنوز پیاده‌سازی نشده‌اند.
+
+## یکپارچه‌سازی هسته فاز ۲.۴
+
+- Module Registry فقط manifest اعلانی ذخیره می‌کند و service provider، package یا کد ناشناس را اجرا نمی‌کند؛
+- ماژول‌های Core قابل غیرفعال‌سازی نیستند و dependency، حداقل نسخه هسته و وابستگی ماژول‌های فعال پیش از تغییر وضعیت بررسی می‌شود؛
+- غیرفعال‌سازی ماژول اختیاری داده یا محتوای آن را حذف نمی‌کند؛
+- عناصر HTML ناشناخته پیش از unwrap شدن به‌صورت بازگشتی پاک‌سازی می‌شوند تا script یا event handler تو‌در‌تو از traversal عبور نکند؛
+- قرارداد Theme فقط داده عمومی و منتشرشده را مصرف می‌کند و قراردادهای Media، Comments، Messages و Analytics تا زمان implementation دارای side effect نیستند؛
+- سیاست slug قدیمی در این فاز همچنان 404 است و redirect 301 فقط در Roadmap باقی می‌ماند.

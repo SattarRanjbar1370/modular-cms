@@ -38,6 +38,16 @@
 
 مدیریت رسانه، نظرات، پیام‌ها، قالب، Installer و Updater خارج از این مرحله هستند.
 
+## فاز ۲.۴ — تکمیل و یکپارچه‌سازی هسته
+
+وضعیت: تکمیل‌شده و آماده بررسی کاربر.
+
+- Module Registry با manifest، dependency، compatibility و health؛
+- قراردادهای Media، Comments، Messages، Theme و Visitor Analytics بدون implementation اجرایی؛
+- استاندارد API، OpenAPI اولیه و مستندات آمادگی Installer؛
+- بررسی امنیت HTML تو‌در‌تو و تست یکپارچگی هسته؛
+- SQL نسخه 0005 برای metadata رجیستری ماژول.
+
 ## فاز ۳ — نصاب مستقل
 
 diagnostics محیط، اتصال MySQL، schema runner و ساخت نخستین owner.

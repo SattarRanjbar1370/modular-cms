@@ -15,4 +15,7 @@ interface ModuleRegistry
     public function register(array $definition): Module;
 
     public function setEnabled(string $slug, bool $enabled): Module;
+
+    /** @return array{slug: string, status: string, details: array<string, mixed>} */
+    public function health(string $slug): array;
 }

@@ -36,6 +36,17 @@ class CoreSchemaParityTest extends TestCase
         $this->assertStringNotContainsString('CREATE TABLE IF NOT EXISTS `settings`', $identitySql);
     }
 
+    public function test_module_contract_sql_contains_the_additive_manifest_columns(): void
+    {
+        $sql = file_get_contents(base_path('database/versions/0005_module_registry_contract.sql'));
+
+        $this->assertIsString($sql);
+        foreach (['dependencies', 'minimum_core_version', 'permissions', 'settings', 'services', 'events', 'health_status', 'health_details'] as $column) {
+            $this->assertStringContainsString('`'.$column.'`', $sql);
+        }
+        $this->assertStringNotContainsString('DROP TABLE', strtoupper($sql));
+    }
+
     public function test_re_running_migrations_does_not_remove_existing_core_data(): void
     {
         $setting = Setting::create(['namespace' => 'test', 'key' => 'test.value', 'type' => 'string', 'value' => 'keep', 'default_value' => 'default', 'validation_rules' => ['required', 'string'], 'is_public' => true, 'is_sensitive' => false, 'is_protected' => false]);

@@ -82,3 +82,9 @@ installer و updater از این مسیر مستقل‌اند و در صورت �
 هسته مشترک شامل `SettingsService`، قراردادهای Core، Module Registry، رویداد `SettingChanged`، اتصال Audit، اطلاعات نسخه و Health Status است. تنظیمات public/private در دیتابیس مستقل از قالب و محتوا ذخیره می‌شوند. Cache فقط برای خواندن تنظیمات public استفاده می‌شود و با تغییر مقدار invalidate می‌گردد.
 
 API تنظیمات از `/api/v1/settings` شروع می‌شود و همان AuthorizationService مرحله ۲.۱ را در middleware و service layer استفاده می‌کند. تنظیمات قالب همچنان ساخته نشده‌اند؛ مدیریت محتوای پایه در فاز ۲.۳ اضافه شده است.
+
+## یکپارچه‌سازی هسته فاز ۲.۴
+
+Module Registry یک manifest اعلانی و بدون اجرای کد خارجی نگه‌داری می‌کند. Core moduleها قابل غیرفعال‌سازی نیستند و dependency/compatibility پیش از فعال‌سازی بررسی می‌شود. قراردادهای Media، Comments، Messages، Theme و Visitor Analytics در namespace مستقل قرار دارند تا ماژول‌های آینده بدون وابستگی مستقیم به مدل‌های هسته متصل شوند.
+
+قالب فقط context منتشرشده و عمومی دریافت می‌کند و به draft، token، secret یا private settings دسترسی ندارد. آمار بازدید در این فاز فعال نیست و هیچ collector یا جدول اضافی ایجاد نشده است.

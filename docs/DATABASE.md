@@ -42,4 +42,6 @@ Migration `2026_12_01_000300_create_core_settings_and_modules_tables.php` این
 
 Migration `2026_12_02_000500_add_revision_counters_to_content_tables.php` ستون `revision_version` را به Posts و Pages اضافه می‌کند. SQL مستقل آن در `database/versions/0004_content_hardening.sql` است و برای نصب پس از نسخه 0003 اجرا می‌شود.
 
-Media، theme، update و backup در فازهای مربوط تکمیل خواهند شد.
+Migration `2026_12_02_000600_complete_module_registry.php` ستون‌های manifest و health رجیستری ماژول را برای نصب‌های قبلی به‌صورت افزایشی اضافه می‌کند. قرارداد SQL مستقل آن `database/versions/0005_module_registry_contract.sql` است؛ این نسخه فقط metadata اعلانی اضافه می‌کند و داده ماژول‌ها را حذف نمی‌کند. SQLهای `0004` و `0005` برای MySQL 8.4 با `ADD COLUMN` استاندارد نوشته شده‌اند؛ SQL runner آینده باید تاریخچه نسخه را ثبت کند و در ارتقا، وجود ستون را پیش از اجرای نسخه preflight کند.
+
+Media، theme، update و backup در فازهای مربوط تکمیل خواهند شد. قراردادهای آن‌ها در فاز ۲.۴ تعریف شده‌اند، اما جدول یا storage اجرایی ساخته نشده است.

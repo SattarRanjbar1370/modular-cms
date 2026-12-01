@@ -57,6 +57,14 @@ return new class extends Migration
                 $table->string('service_provider')->nullable();
                 $table->string('status', 20)->default('enabled');
                 $table->json('config')->nullable();
+                $table->json('dependencies')->nullable();
+                $table->string('minimum_core_version', 50)->nullable();
+                $table->json('permissions')->nullable();
+                $table->json('settings')->nullable();
+                $table->json('services')->nullable();
+                $table->json('events')->nullable();
+                $table->string('health_status', 20)->default('unknown');
+                $table->json('health_details')->nullable();
                 $table->boolean('is_core')->default(false);
                 $table->timestamp('installed_at')->nullable();
                 $table->timestamps();

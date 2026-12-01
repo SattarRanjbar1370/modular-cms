@@ -1,0 +1,115 @@
+openapi: 3.1.0
+info:
+  title: Modular CMS API
+  version: 1.0.0
+  description: Versioned API contract for the current core and content services.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /settings:
+    get:
+      summary: List settings visible to the authenticated actor
+      parameters:
+        - in: query
+          name: namespace
+          schema: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/SettingsList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/{settingKey}:
+    get:
+      summary: Read one authorized setting
+      parameters:
+        - {$ref: '#/components/parameters/SettingKey'}
+      responses:
+        '200': {$ref: '#/components/responses/Setting'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      summary: Update one authorized setting
+      parameters:
+        - {$ref: '#/components/parameters/SettingKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [value], properties: {value: {}}}
+      responses:
+        '200': {$ref: '#/components/responses/Setting'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /posts:
+    get:
+      summary: List posts visible to the actor and token scope
+      responses:
+        '200': {$ref: '#/components/responses/PaginatedContent'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      summary: Create a post
+      responses:
+        '201': {$ref: '#/components/responses/Content'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /pages:
+    get:
+      summary: List pages visible to the actor and token scope
+      responses:
+        '200': {$ref: '#/components/responses/PaginatedContent'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      summary: Create a page
+      responses:
+        '201': {$ref: '#/components/responses/Content'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  parameters:
+    SettingKey:
+      name: settingKey
+      in: path
+      required: true
+      schema: {type: string}
+  responses:
+    Content:
+      description: A content resource
+      content: {application/json: {schema: {$ref: '#/components/schemas/ResourceResponse'}}}
+    PaginatedContent:
+      description: A paginated content list
+      content: {application/json: {schema: {$ref: '#/components/schemas/PaginatedResponse'}}}
+    Setting:
+      description: A setting response
+      content: {application/json: {schema: {type: object, properties: {setting: {type: object}}}}}
+    SettingsList:
+      description: Visible settings
+      content: {application/json: {schema: {type: object, properties: {settings: {type: array, items: {type: object}}}}}}
+    Unauthorized:
+      description: Authentication required
+    Forbidden:
+      description: Permission or resource scope denied
+    NotFound:
+      description: Resource not found
+    ValidationError:
+      description: Validation failed
+      content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}
+  schemas:
+    ResourceResponse:
+      type: object
+      required: [data]
+      properties: {data: {type: object}}
+    PaginatedResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {type: object}}
+        meta: {type: object}
+    ErrorResponse:
+      type: object
+      required: [message]
+      properties:
+        message: {type: string}
+        errors: {type: object}

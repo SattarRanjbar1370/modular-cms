@@ -17,7 +17,9 @@ Bindingها در `AppServiceProvider` ثبت شده‌اند و از Container �
 
 ## Module Registry
 
-رجیستری ماژول فقط قرارداد و ذخیره‌سازی اولیه دارد. manifest، نصب package، lifecycle کامل، تنظیمات قالب و UI مدیریت ماژول‌ها در این فاز پیاده‌سازی نشده‌اند. جدول `modules` برای ثبت slug، نسخه، وضعیت، provider و config غیرحساس آماده است.
+رجیستری ماژول در فاز ۲.۴ manifest اعلانی، dependency، حداقل نسخه هسته، permissionها، تنظیمات، service/event metadata و health status را نگه‌داری می‌کند. ماژول‌های Core قابل غیرفعال‌سازی نیستند و وابستگی‌های فعال هنگام enable/disable بررسی می‌شوند. نصب package، اجرای provider یا کد خارجی و UI مدیریت ماژول‌ها همچنان پیاده‌سازی نشده‌اند.
+
+قراردادهای آینده Media، Comments، Messages، Theme و Visitor Analytics در `app/Contracts/Modules` قرار دارند. این قراردادها فقط مرز Service و داده را تعریف می‌کنند و تا زمان فاز مربوط هیچ جدول یا implementation اجباری ایجاد نمی‌کنند.
 
 ## رویداد تنظیمات
 

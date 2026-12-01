@@ -1,5 +1,25 @@
 # تغییرات
 
+## Unreleased — Phase 2.4 Core Integration — 2026-12-02
+
+### Added
+
+- تکمیل Module Registry با manifest اعلانی، dependency، سازگاری نسخه، health و حفاظت از Core moduleها؛
+- قراردادهای Media، Comments، Messages، Theme و Visitor Analytics بدون ساخت implementation یا جدول اجرایی؛
+- استاندارد API، OpenAPI اولیه و مستندات آمادگی Installer؛
+- migration و SQL افزایشی `0005_module_registry_contract.sql`.
+
+### Security
+
+- پاک‌سازی بازگشتی فرزندان عناصر HTML ناشناخته برای جلوگیری از عبور Stored XSS تو‌در‌تو؛
+- جلوگیری از اجرای package، provider یا کد خارجی از طریق Module Registry؛
+- محدودکردن context موتور قالب به داده عمومی و منتشرشده.
+
+### Tests
+
+- تست عدم غیرفعال‌سازی Core module، بررسی dependency و حفظ metadata؛
+- تست Sanitizer برای containerهای ناشناخته و محتوای فعال تو‌در‌تو.
+
 ## Unreleased — Phase 2.3.1 Content Hardening — 2026-12-02
 
 ### Security Fixes
