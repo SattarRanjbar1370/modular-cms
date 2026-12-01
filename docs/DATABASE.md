@@ -30,6 +30,8 @@ IdentitySeeder فقط permission و roleهای system را ایجاد می‌ک�
 - `setting_changes`: تاریخچه hashشده تغییرات بدون مقدار خام؛
 - `modules`: رجیستری حداقلی ماژول‌ها، نسخه و وضعیت فعال‌سازی.
 
+کلید کامل Settings با قالب `namespace.name` در ستون `key` نگه‌داری می‌شود و ستون `namespace` باید با بخش اول کلید یکسان باشد. این قرارداد، همراه با unique ترکیبی namespace/key، از برخورد کلیدهای ماژول‌ها و هسته جلوگیری می‌کند.
+
 Migration `2026_12_01_000300_create_core_settings_and_modules_tables.php` این جداول را فقط در صورت نبودن می‌سازد و هنگام اجرای مجدد داده‌ها را حذف نمی‌کند. قرارداد SQL مستقل آن در `database/versions/0002_core_settings_and_modules.sql` است؛ فایل SQL نسخه 0001 تغییر نکرده است.
 
 فهرست schemaهای content، media، theme، update و backup در فازهای مربوط به خود تکمیل خواهد شد.

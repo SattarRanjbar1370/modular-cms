@@ -10,6 +10,7 @@ use App\Models\Setting;
 use App\Models\SettingChange;
 use App\Models\User;
 use App\Support\CoreSettingsCatalog;
+use App\Support\SettingKey;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Cache;
@@ -33,9 +34,12 @@ class SettingsService
     {
         DB::transaction(function (): void {
             foreach (CoreSettingsCatalog::definitions() as $definition) {
+                $namespace = SettingKey::normalizeNamespace((string) $definition['namespace']);
+                $key = SettingKey::normalize((string) $definition['key']);
+                SettingKey::assertNamespace($key, $namespace);
                 $setting = Setting::query()->firstOrNew([
-                    'namespace' => $definition['namespace'],
-                    'key' => $definition['key'],
+                    'namespace' => $namespace,
+                    'key' => $key,
                 ]);
                 $isNew = ! $setting->exists;
                 $setting->fill([
@@ -57,6 +61,7 @@ class SettingsService
 
     public function getPublic(string $key, mixed $default = null): mixed
     {
+        $key = SettingKey::normalize($key);
         $setting = $this->find($key);
         if (! $setting || ! $setting->is_public || $setting->is_sensitive) {
             return $default;
@@ -68,6 +73,7 @@ class SettingsService
     /** @return array<string, mixed> */
     public function publicValues(?string $namespace = null): array
     {
+        $namespace = $namespace === null ? null : SettingKey::normalizeNamespace($namespace);
         $query = Setting::query()->where('is_public', true)->where('is_sensitive', false)->orderBy('key');
         if ($namespace !== null) {
             $query->where('namespace', $namespace);
@@ -80,6 +86,7 @@ class SettingsService
     public function listForActor(User|Agent $actor, ?string $namespace = null): array
     {
         $this->assertPermission($actor, 'settings.view');
+        $namespace = $namespace === null ? null : SettingKey::normalizeNamespace($namespace);
         $canViewPrivate = $this->authorization->isOwner($actor);
         $query = Setting::query()->orderBy('key');
         if ($namespace !== null) {
@@ -121,8 +128,8 @@ class SettingsService
 
         $normalized = $this->validateAndNormalize($setting, $value);
         $oldValue = $this->decodedValue($setting);
-        $oldHash = $this->hashValue($oldValue);
-        $newHash = $this->hashValue($normalized);
+        $oldHash = $setting->is_sensitive ? null : $this->hashValue($oldValue);
+        $newHash = $setting->is_sensitive ? null : $this->hashValue($normalized);
 
         DB::transaction(function () use ($actor, $setting, $normalized, $oldHash, $newHash, $oldValue): void {
             $setting->value = $this->encodeValue($normalized, $setting->is_sensitive, $setting->type);
@@ -145,6 +152,7 @@ class SettingsService
                 'namespace' => $setting->namespace,
                 'old_value_hash' => $oldHash,
                 'new_value_hash' => $newHash,
+                'value_changed' => true,
                 'is_sensitive' => $setting->is_sensitive,
             ], $setting);
             $this->audit->record('setting.updated', $actor, $setting, [
@@ -152,6 +160,7 @@ class SettingsService
                 'namespace' => $setting->namespace,
                 'old_value_hash' => $oldHash,
                 'new_value_hash' => $newHash,
+                'value_changed' => true,
                 'is_sensitive' => $setting->is_sensitive,
             ]);
         });
@@ -185,7 +194,12 @@ class SettingsService
 
     private function find(string $key): ?Setting
     {
-        return Setting::query()->where('key', $key)->first();
+        $parts = SettingKey::parts($key);
+
+        return Setting::query()
+            ->where('namespace', $parts['namespace'])
+            ->where('key', $parts['key'])
+            ->first();
     }
 
     private function findOrFail(string $key): Setting
@@ -277,7 +291,7 @@ class SettingsService
 
     private function cacheKey(string $key): string
     {
-        return 'cms.settings.value.'.sha1($key);
+        return 'cms.settings.value.'.sha1(SettingKey::normalize($key));
     }
 
     private function forgetCache(Setting $setting): void

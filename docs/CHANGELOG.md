@@ -13,6 +13,12 @@
 - صفحه وضعیت اولیه Modular CMS به‌جای صفحه پیش‌فرض Laravel؛
 - تست‌های Settings، Core Services، Cache، Audit، API authorization، migration و SQL parity.
 
+### Security Fixes
+
+- جست‌وجوی Settings بر اساس کلید کامل namespaceدار و جلوگیری از ثبت key ناسازگار؛
+- حذف hash مقدار از Audit، Security Event و history برای sensitive settings؛
+- اضافه‌شدن تست عدم افشای تاریخچه حساس.
+
 ### Deferred
 
 - مدیریت مطالب، صفحات، دسته‌بندی‌ها و revisionها به فاز ۲.۳؛

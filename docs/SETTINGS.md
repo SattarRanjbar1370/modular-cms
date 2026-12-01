@@ -10,7 +10,7 @@ Settings Service زیرساخت مشترک هسته Modular CMS است. تنظی
 
 تنظیمات اولیه شامل `site.*` برای عنوان، توضیحات، زبان، منطقه زمانی، اطلاعات تماس و وضعیت فعال بودن سایت و `seo.*` برای عنوان، توضیح و robots directive هستند. کلیدها namespaceدار و یکتا هستند.
 
-هر تنظیم نوع، مقدار پیش‌فرض، قواعد اعتبارسنجی، توضیح و سطح visibility دارد. نوع‌های فعلی `string`، `text`، `email`، `timezone`، `integer`، `boolean` و `json` هستند.
+هر تنظیم نوع، مقدار پیش‌فرض، قواعد اعتبارسنجی، توضیح و سطح visibility دارد. نوع‌های فعلی `string`، `text`، `email`، `timezone`، `integer`، `boolean` و `json` هستند. کلید کامل همیشه با قالب `namespace.name` ذخیره و جست‌وجو می‌شود؛ برای مثال `site.title` یا `module:gallery.enabled`.
 
 ## امنیت و مالکیت
 
@@ -19,7 +19,7 @@ Settings Service زیرساخت مشترک هسته Modular CMS است. تنظی
 - تنظیمات private فقط برای owner قابل مشاهده و تغییر هستند؛ Agent حتی با `settings.view` آن‌ها را نمی‌بیند.
 - تنظیمات sensitive با Laravel Encryption ذخیره می‌شوند و API مقدار خام آن‌ها را برنمی‌گرداند.
 - `APP_KEY` و کلیدهای زیرساختی از Settings API قابل ثبت یا تغییر نیستند.
-- مقدار خام در Audit Log، Security Event و تاریخچه تنظیمات ثبت نمی‌شود؛ فقط hash و metadata غیرحساس ذخیره می‌شود.
+- مقدار خام در Audit Log، Security Event و تاریخچه تنظیمات ثبت نمی‌شود؛ برای تنظیمات عادی hash و metadata غیرحساس ذخیره می‌شود و برای تنظیمات sensitive فقط وقوع تغییر و metadata غیرحساس ثبت می‌گردد.
 
 ## API
 

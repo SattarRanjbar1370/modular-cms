@@ -28,7 +28,7 @@
 
 - Settings API برای مشاهده و ویرایش به `settings.view` و `settings.update` نیاز دارد و مجوز در Service نیز دوباره بررسی می‌شود؛
 - Agentها فقط در محدوده permission خود به تنظیمات public دسترسی دارند؛ private settings فقط برای owner است؛
-- تنظیمات sensitive با encryption ذخیره و در API، Audit، Security Event و history به‌صورت خام نمایش یا ذخیره نمی‌شوند؛
+- تنظیمات sensitive با encryption ذخیره و در API، Audit، Security Event و history به‌صورت خام نمایش یا ذخیره نمی‌شوند؛ برای آن‌ها حتی hash مقدار نیز ثبت نمی‌شود و فقط وقوع تغییر باقی می‌ماند؛
 - `APP_KEY` و کلیدهای زیرساختی از مسیر عمومی Settings قابل تغییر نیستند؛
 - تاریخچه تنظیمات فقط hash مقدار و metadata غیرحساس نگه می‌دارد؛
 - Cache پس از تغییر تنظیم invalidate می‌شود تا مقدار قدیمی در مصرف عمومی باقی نماند.
