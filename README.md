@@ -19,20 +19,25 @@ Feature implementation starts only after the Phase 1 review is approved.
 
 ## Local development
 
-Requirements: PHP 8.3+, Composer, MySQL 8+/MariaDB-compatible server, and a web server configured with `public/` as the document root.
+Requirements: PHP 8.3+, Composer, MySQL 8+/MariaDB-compatible server, Node.js/npm for asset builds, and a web server configured with `public/` as the document root.
 
 ```bash
 composer install
-copy .env.example .env
+cp .env.example .env
 php artisan key:generate
-php artisan serve
+php artisan migrate
+npm install
+npm run build
+php artisan serve --host=127.0.0.1 --port=8000
 ```
+
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000). Keep database credentials and `APP_KEY` in `.env`; this file is ignored by Git. See [`docs/LOCAL_DEVELOPMENT.md`](docs/LOCAL_DEVELOPMENT.md) for the complete setup and verification guide.
 
 The web installer and updater are deliberately designed for hosts where these development tools are unavailable at runtime. See `docs/INSTALLER_UPDATER.md`.
 
 ## Documentation
 
-The design record is in [`docs/`](docs/): scope, source audit, architecture, database boundaries, installer/updater design, themes, security, roadmap, and changelog.
+The design record is in [`docs/`](docs/): scope, source audit, architecture, database boundaries, installer/updater design, themes, security, roadmap, local development, and changelog.
 
 ## License
 

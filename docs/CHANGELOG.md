@@ -1,5 +1,18 @@
 # تغییرات
 
+## Unreleased — Local Development Setup — 2026-12-01
+
+### Added
+
+- راهنمای اجرای محلی در `docs/LOCAL_DEVELOPMENT.md`؛
+- تنظیم مستندات برای اجرای پروژه روی `127.0.0.1:8000`، Migration، Build و تست‌ها؛
+- ثبت نبودن Service Worker در مخزن و نکات جداسازی Origin محلی.
+
+### Changed
+
+- README برای مراحل راه‌اندازی محلی به‌روزرسانی شد؛
+- `node_modules/` به‌عنوان وابستگی محلی به gitignore اضافه شد.
+
 ## Unreleased — Phase 2.1 — 2026-12-01
 
 ### Added
