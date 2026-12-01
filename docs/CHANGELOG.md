@@ -1,5 +1,28 @@
 # تغییرات
 
+## Unreleased — Phase 2.3 Content Management — 2026-12-02
+
+### Added
+
+- مدل‌های Post، Page، Category، Tag، revision و idempotency؛
+- وضعیت‌های انتشار، snapshot عمومی، زمان‌بندی و فرمان `content:publish-scheduled`؛
+- API نسخه‌دار مطالب، صفحات، taxonomy و revisionها؛
+- sanitization بدنه HTML، optimistic locking، idempotency و مسیرهای public نمونه؛
+- migration و SQL مستقل `0003_content_management.sql`؛
+- تست‌های workflow، XSS، مجوز Agent، snapshot عمومی، زمان‌بندی، taxonomy و SQL parity؛
+- مستندات CONTENT، workflow، API و revisions.
+
+### Security
+
+- کنترل مجوز در Service برای عملیات محتوا و انتشار؛
+- جلوگیری از نمایش draft در public و حفظ snapshot منتشرشده هنگام ویرایش؛
+- جلوگیری از XSS با allowlist و حذف URLهای ناامن؛
+- ثبت عملیات محتوا و taxonomy در Audit Log.
+
+### Deferred
+
+- رسانه و گالری، نظرات و پیام‌ها، قالب، صفحه‌ساز، پنل نهایی، Installer و Updater.
+
 ## Unreleased — Phase 2.2 Core Infrastructure and Settings — 2026-12-02
 
 ### Added

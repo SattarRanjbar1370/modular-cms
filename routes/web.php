@@ -1,6 +1,7 @@
 <?php
 
 use App\Contracts\Core\VersionInfo;
+use App\Http\Controllers\Content\PublicContentController;
 use App\Http\Controllers\Identity\AuthenticationController;
 use App\Http\Controllers\Identity\OwnershipController;
 use Illuminate\Support\Facades\Route;
@@ -8,6 +9,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function (VersionInfo $version) {
     return view('welcome', ['cms' => $version->details()]);
 });
+
+Route::get('/posts/{slug}', [PublicContentController::class, 'post'])->where('slug', '[^/]+');
+Route::get('/pages/{slug}', [PublicContentController::class, 'page'])->where('slug', '[^/]+');
 
 Route::prefix('auth')->group(function (): void {
     Route::post('/login', [AuthenticationController::class, 'login']);

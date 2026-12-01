@@ -16,9 +16,10 @@ final class PermissionCatalog
             'permissions' => ['view', 'assign'],
             'tokens' => ['view', 'create', 'revoke', 'rotate'],
             'sessions' => ['view', 'revoke'],
-            'posts' => ['view', 'create', 'update', 'delete', 'publish', 'approve'],
-            'pages' => ['view', 'create', 'update', 'delete', 'publish', 'approve'],
-            'categories' => ['view', 'create', 'update', 'delete'],
+            'posts' => ['view', 'view-drafts', 'create', 'update', 'update-own', 'update-others', 'update-published', 'submit-review', 'delete', 'restore', 'force-delete', 'approve', 'publish', 'schedule', 'unpublish', 'revisions-view', 'revisions-restore', 'seo-update'],
+            'pages' => ['view', 'view-drafts', 'create', 'update', 'update-own', 'update-others', 'update-published', 'submit-review', 'delete', 'restore', 'force-delete', 'approve', 'publish', 'schedule', 'unpublish', 'revisions-view', 'revisions-restore', 'seo-update', 'homepage'],
+            'categories' => ['view', 'create', 'update', 'delete', 'restore'],
+            'tags' => ['view', 'create', 'update', 'delete', 'restore'],
             'media' => ['view', 'create', 'update', 'delete'],
             'gallery' => ['view', 'create', 'update', 'delete', 'publish'],
             'comments' => ['view', 'create', 'update', 'delete', 'approve'],
@@ -34,7 +35,7 @@ final class PermissionCatalog
             'diagnostics' => ['view', 'execute'],
             'system' => ['view', 'manage', 'manage-owner', 'transfer-ownership'],
         ];
-        $futureDomains = ['posts', 'pages', 'categories', 'media', 'gallery', 'comments', 'messages', 'themes', 'menus', 'analytics', 'audit', 'backup', 'recovery', 'updates', 'diagnostics'];
+        $futureDomains = ['media', 'gallery', 'comments', 'messages', 'themes', 'menus', 'analytics', 'audit', 'backup', 'recovery', 'updates', 'diagnostics'];
         $ownerOnly = ['system.manage-owner', 'system.transfer-ownership'];
         $definitions = [];
 
@@ -64,14 +65,14 @@ final class PermissionCatalog
             ['name' => 'Owner', 'slug' => 'owner', 'subject_type' => 'human', 'is_system' => true, 'is_owner_role' => true, 'patterns' => ['*']],
             ['name' => 'Administrator', 'slug' => 'administrator', 'subject_type' => 'human', 'is_system' => true, 'is_owner_role' => false, 'patterns' => ['users.*', 'agents.*', 'roles.*', 'permissions.*', 'tokens.*', 'sessions.*', 'audit.view', 'system.view']],
             ['name' => 'Manager', 'slug' => 'manager', 'subject_type' => 'human', 'is_system' => true, 'is_owner_role' => false, 'patterns' => ['users.view', 'users.update', 'agents.view', 'agents.update', 'roles.view', 'permissions.view', 'tokens.view', 'tokens.revoke', 'sessions.view', 'sessions.revoke', 'audit.view']],
-            ['name' => 'Editor', 'slug' => 'editor', 'subject_type' => 'human', 'is_system' => true, 'is_owner_role' => false, 'patterns' => ['posts.view', 'posts.create', 'posts.update', 'posts.publish', 'pages.view', 'pages.create', 'pages.update', 'pages.publish', 'categories.view', 'media.view']],
-            ['name' => 'Author', 'slug' => 'author', 'subject_type' => 'human', 'is_system' => true, 'is_owner_role' => false, 'patterns' => ['posts.view', 'posts.create', 'posts.update', 'pages.view', 'pages.create', 'pages.update', 'categories.view']],
+            ['name' => 'Editor', 'slug' => 'editor', 'subject_type' => 'human', 'is_system' => true, 'is_owner_role' => false, 'patterns' => ['posts.view', 'posts.view-drafts', 'posts.create', 'posts.update-own', 'posts.submit-review', 'pages.view', 'pages.view-drafts', 'pages.create', 'pages.update-own', 'pages.submit-review', 'categories.view', 'tags.view', 'media.view']],
+            ['name' => 'Author', 'slug' => 'author', 'subject_type' => 'human', 'is_system' => true, 'is_owner_role' => false, 'patterns' => ['posts.view', 'posts.view-drafts', 'posts.create', 'posts.update-own', 'posts.submit-review', 'pages.view', 'pages.view-drafts', 'pages.create', 'pages.update-own', 'pages.submit-review', 'categories.view', 'tags.view']],
             ['name' => 'Viewer', 'slug' => 'viewer', 'subject_type' => 'human', 'is_system' => true, 'is_owner_role' => false, 'patterns' => ['posts.view', 'pages.view', 'categories.view', 'media.view', 'analytics.view']],
             ['name' => 'Agent Administrator', 'slug' => 'agent-administrator', 'subject_type' => 'agent', 'is_system' => true, 'is_owner_role' => false, 'patterns' => ['agents.view', 'tokens.view', 'tokens.create', 'tokens.revoke', 'audit.view', 'system.view']],
-            ['name' => 'Agent Site Manager', 'slug' => 'agent-site-manager', 'subject_type' => 'agent', 'is_system' => true, 'is_owner_role' => false, 'patterns' => ['posts.*', 'pages.*', 'categories.*', 'media.*', 'comments.*', 'messages.*', 'settings.view']],
-            ['name' => 'Agent Content Manager', 'slug' => 'agent-content-manager', 'subject_type' => 'agent', 'is_system' => true, 'is_owner_role' => false, 'patterns' => ['posts.view', 'posts.create', 'posts.update', 'pages.view', 'pages.create', 'pages.update', 'categories.view', 'categories.create', 'categories.update']],
-            ['name' => 'Agent Content Publisher', 'slug' => 'agent-content-publisher', 'subject_type' => 'agent', 'is_system' => true, 'is_owner_role' => false, 'patterns' => ['posts.view', 'posts.publish', 'pages.view', 'pages.publish', 'comments.view', 'comments.approve']],
-            ['name' => 'Agent Content Creator', 'slug' => 'agent-content-creator', 'subject_type' => 'agent', 'is_system' => true, 'is_owner_role' => false, 'patterns' => ['posts.view', 'posts.create', 'posts.update', 'pages.view', 'pages.create', 'pages.update']],
+            ['name' => 'Agent Site Manager', 'slug' => 'agent-site-manager', 'subject_type' => 'agent', 'is_system' => true, 'is_owner_role' => false, 'patterns' => ['posts.view', 'posts.view-drafts', 'posts.update-others', 'posts.update-published', 'posts.delete', 'posts.restore', 'pages.view', 'pages.view-drafts', 'pages.update-others', 'pages.update-published', 'pages.delete', 'pages.restore', 'categories.*', 'tags.*', 'media.*', 'comments.*', 'messages.*', 'settings.view']],
+            ['name' => 'Agent Content Manager', 'slug' => 'agent-content-manager', 'subject_type' => 'agent', 'is_system' => true, 'is_owner_role' => false, 'patterns' => ['posts.view', 'posts.view-drafts', 'posts.create', 'posts.update-own', 'posts.submit-review', 'pages.view', 'pages.view-drafts', 'pages.create', 'pages.update-own', 'pages.submit-review', 'categories.view', 'categories.create', 'categories.update', 'tags.view', 'tags.create', 'tags.update']],
+            ['name' => 'Agent Content Publisher', 'slug' => 'agent-content-publisher', 'subject_type' => 'agent', 'is_system' => true, 'is_owner_role' => false, 'patterns' => ['posts.view', 'posts.view-drafts', 'posts.approve', 'posts.publish', 'posts.schedule', 'posts.unpublish', 'pages.view', 'pages.view-drafts', 'pages.approve', 'pages.publish', 'pages.schedule', 'pages.unpublish', 'comments.view', 'comments.approve']],
+            ['name' => 'Agent Content Creator', 'slug' => 'agent-content-creator', 'subject_type' => 'agent', 'is_system' => true, 'is_owner_role' => false, 'patterns' => ['posts.view', 'posts.view-drafts', 'posts.create', 'posts.update-own', 'posts.submit-review', 'pages.view', 'pages.view-drafts', 'pages.create', 'pages.update-own', 'pages.submit-review']],
             ['name' => 'Agent Observer', 'slug' => 'agent-observer', 'subject_type' => 'agent', 'is_system' => true, 'is_owner_role' => false, 'patterns' => ['posts.view', 'pages.view', 'analytics.view', 'diagnostics.view']],
         ];
     }

@@ -27,7 +27,16 @@
 
 ## فاز ۲.۳ — مدیریت محتوا
 
-پس از تأیید کاربر: مدل‌های مطالب، صفحات، دسته‌بندی‌ها، وضعیت انتشار، نسخه‌های محتوا و revisionها. این مرحله شامل Settings Service، قالب یا Installer نیست.
+وضعیت: پیاده‌سازی‌شده و آماده بررسی کاربر.
+
+- مطالب و صفحات مستقل از قالب؛
+- دسته‌بندی و برچسب؛
+- وضعیت‌های draft، review، approved، scheduled، published و archived؛
+- revision، snapshot منتشرشده، optimistic locking و idempotency؛
+- API `/api/v1`، مسیر public نمونه، sanitization و مجوزهای granular؛
+- migration/SQL نسخه 0003 و تست SQLite/MySQL.
+
+مدیریت رسانه، نظرات، پیام‌ها، قالب، Installer و Updater خارج از این مرحله هستند.
 
 ## فاز ۳ — نصاب مستقل
 

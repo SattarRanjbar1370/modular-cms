@@ -34,4 +34,10 @@ IdentitySeeder فقط permission و roleهای system را ایجاد می‌ک�
 
 Migration `2026_12_01_000300_create_core_settings_and_modules_tables.php` این جداول را فقط در صورت نبودن می‌سازد و هنگام اجرای مجدد داده‌ها را حذف نمی‌کند. قرارداد SQL مستقل آن در `database/versions/0002_core_settings_and_modules.sql` است؛ فایل SQL نسخه 0001 تغییر نکرده است.
 
-فهرست schemaهای content، media، theme، update و backup در فازهای مربوط به خود تکمیل خواهد شد.
+## جداول محتوای فاز ۲.۳
+
+`categories`، `tags`، `posts`، `pages`، `category_post`، `post_tag`، `content_revisions` و `idempotency_keys` در migration `2026_12_02_000400_create_content_tables.php` ایجاد می‌شوند. قرارداد مستقل MySQL در `database/versions/0003_content_management.sql` قرار دارد.
+
+محتوا soft delete می‌شود، taxonomy به‌صورت رابطه‌ای نگه‌داری می‌شود و revisionها با polymorphic key به Post یا Page متصل هستند. `published_snapshot` نسخه public را از draft جاری جدا می‌کند و `lock_version` برای optimistic locking است. اجرای دوباره migration داده‌های موجود را حذف نمی‌کند.
+
+Media، theme، update و backup در فازهای مربوط تکمیل خواهند شد.

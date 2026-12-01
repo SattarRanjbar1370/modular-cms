@@ -33,6 +33,16 @@
 - تاریخچه تنظیمات فقط hash مقدار و metadata غیرحساس نگه می‌دارد؛
 - Cache پس از تغییر تنظیم invalidate می‌شود تا مقدار قدیمی در مصرف عمومی باقی نماند.
 
+## مدیریت محتوا فاز ۲.۳
+
+- کنترل مجوز محتوا در `ContentService` و برای actorهای User و Agent انجام می‌شود؛ token فقط توانایی‌های ثبت‌شده و سقف حساب را مصرف می‌کند؛
+- ویرایش محتوای منتشرشده به `update-published` نیاز دارد و snapshot public تا انتشار صریح نسخه جدید حفظ می‌شود؛
+- بدنه HTML با allowlist تگ/attribute، حذف event handler و بررسی schemeهای URL پاک‌سازی می‌شود؛ خروجی view عمومی فقط بدنه sanitize‌شده را با escaping مناسب عنوان‌ها نمایش می‌دهد؛
+- `lock_version` و قفل تراکنشی از overwrite ناخواسته جلوگیری می‌کنند؛ `409` باید با reload و تصمیم کاربر مدیریت شود؛
+- restore revision یکتایی slug را بررسی می‌کند و وضعیت را برای review مجدد می‌گذارد؛
+- Idempotency به actor، operation و کلید درخواست محدود است و reuse با payload متفاوت رد می‌شود؛
+- عملیات محتوایی، taxonomy و publication در Audit Log ثبت می‌شوند.
+
 ## مالک
 
 فقط یک User فعال می‌تواند owner باشد. حذف/تعلیق owner و ایجاد owner دوم رد می‌شود. انتقال نیازمند owner فعلی و احراز مجدد است و در transaction ثبت می‌شود.
@@ -43,4 +53,4 @@
 
 ## محدودیت فاز
 
-Password reset از broker Laravel استفاده می‌کند، اما notification و تجربه کامل پنل در فاز پنل تکمیل می‌شود. Installer، updater، backup/recovery عملیاتی و کنترل resource در ماژول‌های محتوا هنوز پیاده‌سازی نشده‌اند.
+Password reset از broker Laravel استفاده می‌کند، اما notification و تجربه کامل پنل در فاز پنل تکمیل می‌شود. Installer، updater، backup/recovery عملیاتی، media و کنترل resource اختصاصی محتوا هنوز پیاده‌سازی نشده‌اند.

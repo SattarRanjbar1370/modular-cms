@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\Content\PageController;
+use App\Http\Controllers\Content\PostController;
+use App\Http\Controllers\Content\TaxonomyController;
 use App\Http\Controllers\Core\SettingsController;
 use App\Http\Controllers\Identity\AccessController;
 use App\Http\Controllers\Identity\AgentController;
@@ -34,4 +37,38 @@ Route::prefix('v1')->middleware(['auth:api', 'throttle:api', 'operation.limit'])
     Route::put('/settings/{settingKey}', [SettingsController::class, 'update'])
         ->where('settingKey', '[A-Za-z0-9._:-]+')
         ->middleware('permission:settings.update');
+
+    Route::get('/posts', [PostController::class, 'index']);
+    Route::post('/posts', [PostController::class, 'store']);
+    Route::get('/posts/{post}', [PostController::class, 'show']);
+    Route::put('/posts/{post}', [PostController::class, 'update']);
+    Route::post('/posts/{post}/transition', [PostController::class, 'transition']);
+    Route::delete('/posts/{post}', [PostController::class, 'destroy']);
+    Route::post('/posts/{post}/restore', [PostController::class, 'restore'])->withTrashed();
+    Route::delete('/posts/{post}/force', [PostController::class, 'forceDestroy'])->withTrashed();
+    Route::get('/posts/{post}/revisions', [PostController::class, 'revisions']);
+    Route::post('/posts/{post}/revisions/{revision}/restore', [PostController::class, 'restoreRevision']);
+
+    Route::get('/pages', [PageController::class, 'index']);
+    Route::post('/pages', [PageController::class, 'store']);
+    Route::get('/pages/{page}', [PageController::class, 'show']);
+    Route::put('/pages/{page}', [PageController::class, 'update']);
+    Route::post('/pages/{page}/transition', [PageController::class, 'transition']);
+    Route::delete('/pages/{page}', [PageController::class, 'destroy']);
+    Route::post('/pages/{page}/restore', [PageController::class, 'restore'])->withTrashed();
+    Route::delete('/pages/{page}/force', [PageController::class, 'forceDestroy'])->withTrashed();
+    Route::get('/pages/{page}/revisions', [PageController::class, 'revisions']);
+    Route::post('/pages/{page}/revisions/{revision}/restore', [PageController::class, 'restoreRevision']);
+
+    Route::get('/categories', [TaxonomyController::class, 'categories']);
+    Route::post('/categories', [TaxonomyController::class, 'storeCategory']);
+    Route::put('/categories/{category}', [TaxonomyController::class, 'updateCategory']);
+    Route::delete('/categories/{category}', [TaxonomyController::class, 'destroyCategory']);
+    Route::post('/categories/{category}/restore', [TaxonomyController::class, 'restoreCategory'])->withTrashed();
+
+    Route::get('/tags', [TaxonomyController::class, 'tags']);
+    Route::post('/tags', [TaxonomyController::class, 'storeTag']);
+    Route::put('/tags/{tag}', [TaxonomyController::class, 'updateTag']);
+    Route::delete('/tags/{tag}', [TaxonomyController::class, 'destroyTag']);
+    Route::post('/tags/{tag}/restore', [TaxonomyController::class, 'restoreTag'])->withTrashed();
 });
