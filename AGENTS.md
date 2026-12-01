@@ -1,8 +1,50 @@
-# Project working agreement
+# دستورالعمل دائمی توسعه Modular CMS
 
-- Keep the CMS core independent from themes, site content, media, and deployment secrets.
-- Never copy `.env`, database dumps, uploaded media, release archives, tokens, or private keys from another project.
-- Treat `public/` as the only web-accessible directory in the preferred deployment layout.
-- Keep installer, updater, recovery, backup, and diagnostics code independently executable where documented.
-- Use incremental, reversible database changes and add tests for security-sensitive behavior.
-- Do not publish a release without validating its manifest, signature, checksum, compatibility, and rollback path.
+این فایل قرارداد اجرایی همه مراحل توسعه Modular CMS است و باید همراه با محدوده و مستندات مرحله جاری رعایت شود.
+
+## چرخه اجرایی هر مرحله
+
+1. بررسی وضعیت Git، شاخه جاری، remote و آخرین تغییرات مخزن.
+2. بررسی محدوده، خروجی مورد انتظار و الزامات مرحله جاری.
+3. پیاده‌سازی اصولی، مرحله‌ای و محدود به همان مرحله.
+4. اجرای تست‌های مرتبط، بررسی امنیت و بررسی وابستگی‌ها.
+5. رفع خطاهای شناسایی‌شده و تکرار بررسی‌ها.
+6. به‌روزرسانی مستندات و `docs/CHANGELOG.md`.
+7. بررسی Git Diff و اطمینان از نبود اطلاعات حساس، فایل موقت یا تغییر نامرتبط.
+8. ایجاد Commit با عنوان استاندارد Conventional Commits.
+9. Push تغییرات به GitHub.
+10. بررسی نتیجه GitHub Actions و ارائه گزارش نهایی.
+
+## قوانین Git
+
+- هر تغییر منطقی و مستقل، Commit مشخص داشته باشد.
+- در پایان هر مرحله اجرایی، تغییرات حتماً Push شوند.
+- از Conventional Commits استفاده شود.
+- کد ناقص، فایل موقت، secret، backup، دیتابیس محلی و اطلاعات حساس منتشر نشود.
+- از Force Push، بازنویسی تاریخچه و تغییر نامرتبط خودداری شود.
+- انتشار Commit با انتشار Release یا استقرار روی هاست یکسان نیست.
+- Release و استقرار روی هاست فقط با تأیید صریح کاربر انجام شود.
+- قبل از هر Push، `git diff --check`، وضعیت فایل‌های حساس و فهرست تغییرات بررسی شود.
+
+## اصول معماری
+
+- CMS Core از theme، محتوا، رسانه، تنظیمات سایت و secretها مستقل بماند.
+- `public/` تنها document root ترجیحی است؛ فایل حساس خارج از آن نگه‌داری شود.
+- Installer، Updater، Recovery، Backup و Diagnostics باید تا حد ممکن مستقل از boot شدن Laravel طراحی شوند.
+- تغییر دیتابیس نسخه‌دار، ثبت‌شده، قابل تکرار و تا حد امکان برگشت‌پذیر باشد.
+- هیچ داده یا تاریخچه‌ای از پروژه مرجع بدون بررسی امنیتی و مجوز روشن منتقل نشود.
+
+## گزارش پایان هر مرحله
+
+گزارش باید شامل این موارد باشد:
+
+- کارهای انجام‌شده؛
+- فایل‌های ایجادشده و تغییرکرده؛
+- تصمیمات معماری؛
+- نتیجه تست‌ها و بررسی امنیت؛
+- مشکلات و محدودیت‌های باقی‌مانده؛
+- شناسه و لینک Commit؛
+- وضعیت Push و GitHub Actions؛
+- پیشنهاد مرحله بعدی.
+
+پس از گزارش پایان مرحله، اجرای مرحله بعد بدون دستور یا تأیید کاربر آغاز نمی‌شود.

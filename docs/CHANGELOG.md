@@ -1,5 +1,13 @@
 # تغییرات
 
+## Unreleased — Pre-Phase 2 Quality Baseline — 2026-12-01
+
+### Added
+
+- دستورالعمل دائمی توسعه در `AGENTS.md`؛
+- GitHub Actions برای Composer validation، Composer security audit، Pint و PHPUnit روی PHP 8.3 و 8.4؛
+- سیاست گسترده‌تر gitignore برای دیتابیس محلی، dump، backup، release archive و secret fileها.
+
 ## Unreleased — Phase 1 — 2026-12-01
 
 ### Added

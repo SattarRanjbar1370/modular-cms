@@ -37,6 +37,9 @@
         ],
         "format": [
             "@php vendor/bin/pint"
+        ],
+        "format:check": [
+            "@php vendor/bin/pint --test --format agent"
         ]
     },
     "config": {
