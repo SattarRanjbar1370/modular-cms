@@ -1,5 +1,12 @@
 # تغییرات
 
+## Unreleased — CI Compatibility Fix — 2026-12-01
+
+### Fixed
+
+- Composer lock resolution is now constrained to the declared PHP 8.3 minimum so both CI matrix versions can install the same lock file.
+- GitHub Actions checkout upgraded to `actions/checkout@v5` for the current runner runtime.
+
 ## Unreleased — Pre-Phase 2 Quality Baseline — 2026-12-01
 
 ### Added
