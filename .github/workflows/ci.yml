@@ -99,4 +99,4 @@ jobs:
           DB_DATABASE: modular_cms_test
           DB_USERNAME: modular
           DB_PASSWORD: modular_password
-        run: php artisan test --compact --configuration=phpunit.mysql.xml
+        run: vendor/bin/phpunit --configuration=phpunit.mysql.xml --testdox
