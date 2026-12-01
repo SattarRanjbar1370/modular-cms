@@ -1,7 +1,31 @@
 <?php
 
+use App\Http\Controllers\Identity\AuthenticationController;
+use App\Http\Controllers\Identity\OwnershipController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
+});
+
+Route::prefix('auth')->group(function (): void {
+    Route::post('/login', [AuthenticationController::class, 'login']);
+    Route::post('/2fa/verify', [AuthenticationController::class, 'verifyTwoFactor'])->middleware('throttle:login');
+    Route::post('/password/forgot', [AuthenticationController::class, 'forgotPassword'])->middleware('throttle:login');
+    Route::post('/password/reset', [AuthenticationController::class, 'resetPassword'])->middleware('throttle:login');
+
+    Route::middleware('auth:web')->group(function (): void {
+        Route::post('/logout', [AuthenticationController::class, 'logout']);
+        Route::get('/me', [AuthenticationController::class, 'me']);
+        Route::post('/confirm-password', [AuthenticationController::class, 'confirmPassword']);
+        Route::middleware('recent.auth')->group(function (): void {
+            Route::post('/password/change', [AuthenticationController::class, 'changePassword']);
+            Route::post('/2fa/setup', [AuthenticationController::class, 'setupTwoFactor']);
+            Route::post('/2fa/enable', [AuthenticationController::class, 'enableTwoFactor']);
+            Route::post('/2fa/disable', [AuthenticationController::class, 'disableTwoFactor']);
+            Route::post('/ownership/transfer', [OwnershipController::class, 'transfer'])->middleware('owner');
+        });
+        Route::get('/sessions', [AuthenticationController::class, 'sessions']);
+        Route::delete('/sessions/{sessionId}', [AuthenticationController::class, 'revokeSession']);
+    });
 });
