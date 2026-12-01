@@ -65,7 +65,7 @@ class ContentWorkflowTest extends TestCase
         ]);
         $updated->assertOk()->assertJsonPath('data.status', 'pending_review');
         $this->get('/posts/'.$slug)->assertOk()->assertSee('Hello')->assertDontSee('Draft update');
-        $this->get('/posts/public-article-v2')->assertOk()->assertSee('Hello');
+        $this->get('/posts/public-article-v2')->assertNotFound();
 
         $this->withToken($token)->putJson('/api/v1/posts/'.$postId, [
             'body' => '<p>Stale update</p>',

@@ -4,7 +4,7 @@ This guide covers a local development setup for Modular CMS. Runtime secrets and
 
 ## Requirements
 
-- PHP 8.3 or newer with `pdo_mysql`, `mbstring`, and `openssl` enabled
+- PHP 8.3 or newer with `pdo_mysql`, `pdo_sqlite`, `mbstring`, `openssl`, `dom`, and `libxml` enabled
 - Composer
 - MySQL 8+ or a compatible MariaDB server
 - Node.js and npm for frontend asset builds

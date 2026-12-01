@@ -75,7 +75,7 @@ installer و updater از این مسیر مستقل‌اند و در صورت �
 
 مدل‌های `Post` و `Page` به قالب یا تنظیمات مرکزی وابسته نیستند. `Category` و `Tag` با روابط مستقل نگه‌داری می‌شوند و `ContentService` مرز واحد عملیات، authorization، validation، sanitization، revision و audit است. `ContentAuthorizationService` برای Human و Agent از همان AuthorizationService هویت استفاده می‌کند.
 
-نسخه منتشرشده در snapshot رکورد محتوا نگه‌داری می‌شود؛ بنابراین تغییر کد هسته یا آماده‌سازی draft به بازنویسی محتوای عمومی منجر نمی‌شود. `ContentPresenter` داده API و داده public را جدا می‌کند.
+نسخه منتشرشده در snapshot رکورد محتوا نگه‌داری می‌شود؛ بنابراین تغییر کد هسته یا آماده‌سازی draft به بازنویسی محتوای عمومی منجر نمی‌شود. `ContentPresenter` داده API و داده public را جدا می‌کند. Public فقط slug موجود در snapshot را می‌پذیرد؛ URL قبلی پس از انتشار slug جدید طبق سیاست این فاز 404 است.
 
 ## زیرساخت مشترک فاز ۲.۲
 

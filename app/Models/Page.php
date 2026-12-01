@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['title', 'slug', 'body', 'body_format', 'author_type', 'author_id', 'status', 'published_snapshot', 'featured_media_reference', 'meta_title', 'meta_description', 'canonical_url', 'is_homepage', 'show_in_navigation', 'sort_order', 'published_at', 'scheduled_at', 'parent_id', 'lock_version'])]
+#[Fillable(['title', 'slug', 'body', 'body_format', 'author_type', 'author_id', 'status', 'published_snapshot', 'featured_media_reference', 'meta_title', 'meta_description', 'canonical_url', 'is_homepage', 'show_in_navigation', 'sort_order', 'published_at', 'scheduled_at', 'parent_id', 'lock_version', 'revision_version'])]
 class Page extends Model
 {
     use SoftDeletes;

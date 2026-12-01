@@ -35,14 +35,17 @@ class TaxonomyAndSchemaTest extends TestCase
     public function test_versioned_sql_is_independent_and_rerunning_migrations_preserves_content(): void
     {
         $sql = file_get_contents(base_path('database/versions/0003_content_management.sql'));
+        $hardeningSql = file_get_contents(base_path('database/versions/0004_content_hardening.sql'));
         $identitySql = file_get_contents(base_path('database/versions/0001_identity_and_access.sql'));
         $coreSql = file_get_contents(base_path('database/versions/0002_core_settings_and_modules.sql'));
 
         $this->assertIsString($sql);
+        $this->assertIsString($hardeningSql);
         $this->assertIsString($identitySql);
         $this->assertIsString($coreSql);
         $this->assertStringContainsString('CREATE TABLE IF NOT EXISTS `posts`', $sql);
         $this->assertStringContainsString('CREATE TABLE IF NOT EXISTS `content_revisions`', $sql);
+        $this->assertStringContainsString('revision_version', $hardeningSql);
         $this->assertStringNotContainsString('CREATE TABLE IF NOT EXISTS `posts`', $identitySql);
         $this->assertStringNotContainsString('CREATE TABLE IF NOT EXISTS `posts`', $coreSql);
 

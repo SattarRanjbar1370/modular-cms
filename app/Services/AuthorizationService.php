@@ -72,6 +72,49 @@ class AuthorizationService
         return $subject instanceof User ? 'user' : 'agent';
     }
 
+    /**
+     * Return the resource IDs visible to the current token for a permission.
+     * Null means unrestricted; an empty list means denied.
+     *
+     * @return list<string>|null
+     */
+    public function resourceScopeIds(User|Agent $actor, string $permission, string $resourceType): ?array
+    {
+        if (! $this->allowsForAccount($actor, $permission)) {
+            return [];
+        }
+
+        $token = app()->bound('request') ? request()->attributes->get('api_token') : null;
+        if (! $token instanceof ApiToken) {
+            return null;
+        }
+        if (! $this->tokenMayBeUsed($token, $actor) || ! $this->tokenAllows($token, $permission)) {
+            return [];
+        }
+        if (! $token->resource_scopes) {
+            return null;
+        }
+
+        $ids = [];
+        foreach ($token->resource_scopes as $scope) {
+            if (($scope['resource_type'] ?? null) !== $resourceType
+                || ! $this->windowIsActive($scope['starts_at'] ?? null, $scope['ends_at'] ?? null)) {
+                continue;
+            }
+            $permissionMatches = in_array('*', $scope['permissions'] ?? [], true)
+                || in_array($permission, $scope['permissions'] ?? [], true);
+            if (! $permissionMatches) {
+                continue;
+            }
+            if (($scope['resource_id'] ?? null) === null) {
+                return null;
+            }
+            $ids[] = (string) $scope['resource_id'];
+        }
+
+        return array_values(array_unique($ids));
+    }
+
     private function evaluate(User|Agent $actor, string $permission, ?ApiToken $token, ?string $resourceType, ?string $resourceId): bool
     {
         if (! $actor->isAccessActive()) {

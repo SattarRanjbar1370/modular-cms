@@ -79,18 +79,16 @@ class ContentService
     public function publicPost(string $slug): Post
     {
         return Post::query()
-            ->whereNotNull('published_snapshot')
-            ->whereNot('status', ContentStatus::Archived)
-            ->where(fn ($query) => $query->where('slug', $slug)->orWhereJsonContains('published_snapshot->slug', $slug))
+            ->whereIn('status', [ContentStatus::Published, ContentStatus::PendingReview, ContentStatus::Approved, ContentStatus::Scheduled])
+            ->whereJsonContains('published_snapshot->slug', $slug)
             ->firstOrFail();
     }
 
     public function publicPage(string $slug): Page
     {
         return Page::query()
-            ->whereNotNull('published_snapshot')
-            ->whereNot('status', ContentStatus::Archived)
-            ->where(fn ($query) => $query->where('slug', $slug)->orWhereJsonContains('published_snapshot->slug', $slug))
+            ->whereIn('status', [ContentStatus::Published, ContentStatus::PendingReview, ContentStatus::Approved, ContentStatus::Scheduled])
+            ->whereJsonContains('published_snapshot->slug', $slug)
             ->firstOrFail();
     }
 
@@ -295,6 +293,9 @@ class ContentService
             $this->assert($this->authorization->canTransition($actor, $locked, $target));
             $oldStatus = $locked->status;
             if ($oldStatus !== $target) {
+                if ($target === ContentStatus::Published) {
+                    $this->assertPublishedSlugAvailable($model, $locked->slug, (int) $locked->getKey());
+                }
                 $locked->status = $target;
                 $locked->scheduled_at = $scheduledAt;
                 if ($target === ContentStatus::Published) {
@@ -320,11 +321,22 @@ class ContentService
     /** @param class-string<Post|Page> $model */
     private function list(User|Agent $actor, string $model, string $domain, array $filters): LengthAwarePaginator
     {
-        $this->assert($this->authorization->can($actor, $domain, 'view'));
+        $publishedIds = $this->authorization->resourceScopeIds($actor, $domain, 'view');
+        $draftIds = $this->authorization->resourceScopeIds($actor, $domain, 'view-drafts');
+        $this->assert($publishedIds !== [] || $draftIds !== []);
         $query = $model::query()->with($model === Post::class ? ['categories', 'tags'] : ['parent']);
-        if (! $this->authorization->can($actor, $domain, 'view-drafts')) {
-            $query->where('status', ContentStatus::Published);
-        }
+        $query->where(function ($builder) use ($publishedIds, $draftIds): void {
+            if ($publishedIds === null) {
+                $builder->where('status', ContentStatus::Published);
+            } elseif ($publishedIds !== []) {
+                $builder->where('status', ContentStatus::Published)->whereIn('id', $publishedIds);
+            }
+            if ($draftIds === null) {
+                $builder->orWhere('status', '<>', ContentStatus::Published);
+            } elseif ($draftIds !== []) {
+                $builder->orWhere(fn ($drafts) => $drafts->where('status', '<>', ContentStatus::Published)->whereIn('id', $draftIds));
+            }
+        });
         if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
@@ -382,7 +394,7 @@ class ContentService
             'featured_media_reference' => ['sometimes', 'nullable', 'string', 'max:255'],
             'meta_title' => ['sometimes', 'nullable', 'string', 'max:255'],
             'meta_description' => ['sometimes', 'nullable', 'string', 'max:320'],
-            'canonical_url' => ['sometimes', 'nullable', 'url', 'max:2048'],
+            'canonical_url' => ['sometimes', 'nullable', 'url:http,https', 'max:2048'],
             'change_summary' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'lock_version' => [$create ? 'sometimes' : 'required', 'integer', 'min:1'],
         ];
@@ -455,6 +467,18 @@ class ContentService
     {
         if ($ids !== [] && $model::query()->whereIn('id', $ids)->whereNull('deleted_at')->count() !== count($ids)) {
             throw ValidationException::withMessages([$field => 'One or more taxonomy records are unavailable.']);
+        }
+    }
+
+    /** @param class-string<Post|Page> $model */
+    private function assertPublishedSlugAvailable(string $model, string $slug, int $ignoreId): void
+    {
+        if ($model::query()
+            ->whereKeyNot($ignoreId)
+            ->whereIn('status', [ContentStatus::Published, ContentStatus::PendingReview, ContentStatus::Approved, ContentStatus::Scheduled])
+            ->whereJsonContains('published_snapshot->slug', $slug)
+            ->exists()) {
+            throw ValidationException::withMessages(['slug' => 'The slug is already used by published content.']);
         }
     }
 
@@ -534,7 +558,8 @@ class ContentService
 
     private function createRevision(Post|Page $content, User|Agent|null $actor, ?string $summary): ContentRevision
     {
-        $version = ((int) $content->revisions()->max('version')) + 1;
+        $version = ((int) $content->revision_version) + 1;
+        $content->forceFill(['revision_version' => $version])->saveQuietly();
 
         return ContentRevision::query()->create([
             'revisionable_type' => $content->getMorphClass(),

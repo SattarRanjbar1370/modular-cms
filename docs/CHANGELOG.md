@@ -1,5 +1,22 @@
 # تغییرات
 
+## Unreleased — Phase 2.3.1 Content Hardening — 2026-12-02
+
+### Security Fixes
+
+- حذف fallback ناامن HTML و رد کنترل‌شده ذخیره در نبود DOM/libxml یا شکست parser؛
+- اعمال Resource Scope روی list، search و show محتوای Post/Page؛
+- جلوگیری از نمایش URL slug draft و جلوگیری از تکرار public snapshot slug؛
+- اضافه‌شدن ماتریس صریح workflow و حفظ انتشار مستقیم Agent دارای مجوز؛
+- تولید شماره Revision با شمارنده قفل‌شده و migration نسخه 0004.
+
+### Tests
+
+- تست event handler، URL خطرناک، HTML نامعتبر، نبود DOM و شکست parser؛
+- تست IDOR و list/search محدود به Resource Scope؛
+- تست URL قدیمی/جدید، canonical، duplicate snapshot و ماتریس انتقال؛
+- تست monotonic revision counter روی SQLite و MySQL.
+
 ## Unreleased — Phase 2.3 Content Management — 2026-12-02
 
 ### Added

@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use DOMDocument;
+
 class ContentSanitizer
 {
     /** @var list<string> */
@@ -15,18 +17,23 @@ class ContentSanitizer
         if ($html === '') {
             return '';
         }
-        if (! class_exists(\DOMDocument::class)) {
-            return strip_tags($html, '<p><br><strong><em><u><s><ul><ol><li><h1><h2><h3><h4><h5><h6><blockquote><pre><code><a><img><table><thead><tbody><tr><th><td><hr><span>');
+        if (! $this->hasDomSupport()) {
+            throw new ContentSanitizationException('HTML content cannot be saved safely because the DOM sanitizer is unavailable.');
         }
 
-        $document = new \DOMDocument('1.0', 'UTF-8');
+        $document = $this->createDocument();
         $previous = libxml_use_internal_errors(true);
-        $document->loadHTML('<?xml encoding="utf-8"?><div>'.$html.'</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NONET);
-        libxml_clear_errors();
-        libxml_use_internal_errors($previous);
+        try {
+            if (! $this->loadDocument($document, $html)) {
+                throw new ContentSanitizationException('HTML content could not be parsed safely.');
+            }
+        } finally {
+            libxml_clear_errors();
+            libxml_use_internal_errors($previous);
+        }
         $root = $document->getElementsByTagName('div')->item(0);
         if (! $root) {
-            return '';
+            throw new ContentSanitizationException('HTML content could not be sanitized safely.');
         }
 
         $this->sanitizeChildren($root);
@@ -37,6 +44,25 @@ class ContentSanitizer
         }
 
         return trim($result);
+    }
+
+    protected function hasDomSupport(): bool
+    {
+        return class_exists(DOMDocument::class)
+            && function_exists('libxml_use_internal_errors')
+            && defined('LIBXML_HTML_NOIMPLIED')
+            && defined('LIBXML_HTML_NODEFDTD')
+            && defined('LIBXML_NONET');
+    }
+
+    protected function createDocument(): DOMDocument
+    {
+        return new DOMDocument('1.0', 'UTF-8');
+    }
+
+    protected function loadDocument(DOMDocument $document, string $html): bool
+    {
+        return $document->loadHTML('<?xml encoding="utf-8"?><div>'.$html.'</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NONET);
     }
 
     private function sanitizeChildren(\DOMNode $parent): void

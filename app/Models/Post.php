@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['title', 'slug', 'excerpt', 'body', 'body_format', 'author_type', 'author_id', 'status', 'published_snapshot', 'featured_media_reference', 'meta_title', 'meta_description', 'canonical_url', 'comments_enabled', 'is_featured', 'published_at', 'scheduled_at', 'lock_version'])]
+#[Fillable(['title', 'slug', 'excerpt', 'body', 'body_format', 'author_type', 'author_id', 'status', 'published_snapshot', 'featured_media_reference', 'meta_title', 'meta_description', 'canonical_url', 'comments_enabled', 'is_featured', 'published_at', 'scheduled_at', 'lock_version', 'revision_version'])]
 class Post extends Model
 {
     use SoftDeletes;

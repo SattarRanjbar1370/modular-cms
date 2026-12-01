@@ -40,4 +40,6 @@ Migration `2026_12_01_000300_create_core_settings_and_modules_tables.php` این
 
 محتوا soft delete می‌شود، taxonomy به‌صورت رابطه‌ای نگه‌داری می‌شود و revisionها با polymorphic key به Post یا Page متصل هستند. `published_snapshot` نسخه public را از draft جاری جدا می‌کند و `lock_version` برای optimistic locking است. اجرای دوباره migration داده‌های موجود را حذف نمی‌کند.
 
+Migration `2026_12_02_000500_add_revision_counters_to_content_tables.php` ستون `revision_version` را به Posts و Pages اضافه می‌کند. SQL مستقل آن در `database/versions/0004_content_hardening.sql` است و برای نصب پس از نسخه 0003 اجرا می‌شود.
+
 Media، theme، update و backup در فازهای مربوط تکمیل خواهند شد.

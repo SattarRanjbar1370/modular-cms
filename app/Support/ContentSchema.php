@@ -10,8 +10,8 @@ final class ContentSchema
         return [
             'categories' => ['name', 'slug', 'description', 'parent_id', 'lock_version'],
             'tags' => ['name', 'slug', 'description', 'lock_version'],
-            'posts' => ['title', 'slug', 'excerpt', 'body', 'body_format', 'author_type', 'author_id', 'status', 'published_snapshot', 'featured_media_reference', 'meta_title', 'meta_description', 'canonical_url', 'comments_enabled', 'is_featured', 'published_at', 'scheduled_at', 'lock_version'],
-            'pages' => ['title', 'slug', 'body', 'body_format', 'author_type', 'author_id', 'status', 'published_snapshot', 'featured_media_reference', 'meta_title', 'meta_description', 'canonical_url', 'is_homepage', 'show_in_navigation', 'sort_order', 'parent_id', 'published_at', 'scheduled_at', 'lock_version'],
+            'posts' => ['title', 'slug', 'excerpt', 'body', 'body_format', 'author_type', 'author_id', 'status', 'published_snapshot', 'featured_media_reference', 'meta_title', 'meta_description', 'canonical_url', 'comments_enabled', 'is_featured', 'published_at', 'scheduled_at', 'lock_version', 'revision_version'],
+            'pages' => ['title', 'slug', 'body', 'body_format', 'author_type', 'author_id', 'status', 'published_snapshot', 'featured_media_reference', 'meta_title', 'meta_description', 'canonical_url', 'is_homepage', 'show_in_navigation', 'sort_order', 'parent_id', 'published_at', 'scheduled_at', 'lock_version', 'revision_version'],
             'category_post' => ['post_id', 'category_id'],
             'post_tag' => ['post_id', 'tag_id'],
             'content_revisions' => ['revisionable_type', 'revisionable_id', 'version', 'snapshot', 'change_summary', 'editor_type', 'editor_id'],

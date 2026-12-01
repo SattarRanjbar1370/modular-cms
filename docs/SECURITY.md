@@ -43,6 +43,15 @@
 - Idempotency به actor، operation و کلید درخواست محدود است و reuse با payload متفاوت رد می‌شود؛
 - عملیات محتوایی، taxonomy و publication در Audit Log ثبت می‌شوند.
 
+## تثبیت فاز ۲.۳.۱
+
+- اگر `DOMDocument` و `libxml` در دسترس نباشند یا parser شکست بخورد، ذخیره HTML با خطای کنترل‌شده رد می‌شود؛ هیچ fallback مبتنی بر `strip_tags` استفاده نمی‌شود؛
+- CI و راهنمای توسعه وجود extensionهای `dom` و `libxml` را بررسی می‌کنند؛
+- list و search با permissionهای `view`/`view-drafts` و Resource Scope همان token فیلتر می‌شوند؛ show نیز resource type درست (`post` یا `page`) را به authorization می‌دهد؛
+- public فقط slug موجود در `published_snapshot` را می‌پذیرد؛ slug نسخه draft جدید پیش از انتشار 404 است؛ پس از انتشار slug جدید، slug قبلی طبق سیاست مستندشده 404 می‌شود؛
+- ماتریس انتقال وضعیت پیش از بررسی permission مقصد اعمال می‌شود و انتقال‌های خارج از workflow رد می‌شوند؛
+- شماره revision از شمارنده قفل‌شده رکورد محتوا تولید می‌شود و هم migration و هم unique constraint از نسخه تکراری جلوگیری می‌کنند.
+
 ## مالک
 
 فقط یک User فعال می‌تواند owner باشد. حذف/تعلیق owner و ایجاد owner دوم رد می‌شود. انتقال نیازمند owner فعلی و احراز مجدد است و در transaction ثبت می‌شود.

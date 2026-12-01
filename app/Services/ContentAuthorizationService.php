@@ -13,6 +13,16 @@ use Illuminate\Database\Eloquent\Model;
 
 class ContentAuthorizationService
 {
+    /** @var array<string, list<string>> */
+    private const TRANSITIONS = [
+        'draft' => ['pending_review', 'scheduled', 'published'],
+        'pending_review' => ['draft', 'approved', 'scheduled', 'published'],
+        'approved' => ['draft', 'scheduled', 'published'],
+        'scheduled' => ['draft', 'published'],
+        'published' => ['archived'],
+        'archived' => ['draft'],
+    ];
+
     public function __construct(private readonly AuthorizationService $authorization) {}
 
     public function can(User|Agent $actor, string $domain, string $action, ?Model $resource = null): bool
@@ -52,6 +62,9 @@ class ContentAuthorizationService
     public function canTransition(User|Agent $actor, Post|Page $content, ContentStatus $target): bool
     {
         $domain = $this->domain($content);
+        if (! in_array($target->value, self::TRANSITIONS[$content->status->value] ?? [], true)) {
+            return false;
+        }
 
         return match ($target) {
             ContentStatus::Draft => $this->canUpdate($actor, $content),
@@ -61,6 +74,14 @@ class ContentAuthorizationService
             ContentStatus::Published => $this->can($actor, $domain, 'publish', $content),
             ContentStatus::Archived => $this->can($actor, $domain, 'unpublish', $content),
         };
+    }
+
+    /** @return list<string>|null */
+    public function resourceScopeIds(User|Agent $actor, string $domain, string $action): ?array
+    {
+        $resourceType = $domain === 'posts' ? 'post' : 'page';
+
+        return $this->authorization->resourceScopeIds($actor, $domain.'.'.$action, $resourceType);
     }
 
     public function canDelete(User|Agent $actor, Post|Page $content, bool $permanent = false): bool
@@ -103,6 +124,13 @@ class ContentAuthorizationService
     /** @return array{0: string, 1: string} */
     private function resource(Model $resource): array
     {
-        return [$this->domain($resource), (string) $resource->getKey()];
+        $type = match (true) {
+            $resource instanceof Post => 'post',
+            $resource instanceof Page => 'page',
+            $resource instanceof Category => 'category',
+            default => 'tag',
+        };
+
+        return [$type, (string) $resource->getKey()];
     }
 }
