@@ -2,51 +2,24 @@
 
 ## اصول
 
-- schema اصلی با SQLهای شماره‌گذاری‌شده در `database/versions/` تعریف می‌شود؛
+- schema اصلی با SQLهای شماره‌گذاری‌شده در database/versions تعریف می‌شود؛
 - هر نسخه یک شناسه یکتا، checksum، زمان اجرا و نتیجه ثبت می‌کند؛
-- اجرای مجدد نسخه باید idempotent یا به‌صورت امن رد شود؛
 - migration روی نصب واقعی نباید به Artisan یا Composer وابسته باشد؛
-- حذف داده در update مجاز نیست مگر migration صریح، backup معتبر و مسیر recovery وجود داشته باشد؛
-- content و media به theme وابسته نمی‌شوند.
+- content و media به theme وابسته نمی‌شوند؛
+- database/versions/0001_identity_and_access.sql باید با migrationهای فاز ۲.۱ هم‌تراز بماند.
 
-## جداول پیشنهادی هسته
+## جداول هویت فاز ۲.۱
 
-| دامنه | جداول اولیه |
-| --- | --- |
-| هویت | `users`, `roles`, `permissions`, `role_user`, `permission_role`, `sessions` |
-| محتوا | `posts`, `pages`, `categories`, `categorizables`, `revisions` |
-| تعامل | `comments`, `messages` |
-| رسانه | `media`, `media_usages` |
-| سایت | `settings`, `menus`, `menu_items` |
-| قالب | `themes`, `theme_settings` |
-| عملیات | `schema_versions`, `operation_locks`, `audit_logs`, `diagnostic_runs` |
-| انتشار | `core_releases`, `update_runs`, `update_files`, `backups` |
-| آمار | `visit_logs` با retention و حداقل داده لازم |
+users، agents، roles، permissions، role_user، role_agent، role_permissions، user_permissions، agent_permissions، api_tokens، access_scopes، site_owners، two_factor_authentications، sessions، password_reset_tokens، security_events و audit_logs.
 
-این فهرست قرارداد طراحی است، نه schema نهایی. نام ستون‌ها، indexها، foreign keyها، collation و سیاست حذف در فاز توسعه هسته تصویب می‌شوند.
+site_owners.id = 1 singleton است و user_id unique دارد. tokenها polymorphic هستند و token_hash unique است. جدول‌های grant پنجره زمانی و effect دارند.
 
-## نسخه‌بندی
+## تطابق
 
-هر فایل SQL باید شامل metadata زیر باشد:
+IdentitySchema::tables() قرارداد ستون‌های identity را نگه می‌دارد. تست parity وجود هر جدول و ستون را پس از اجرای migration بررسی می‌کند و متن SQL نسخه‌دار را برای همان ستون‌ها کنترل می‌کند. SQL نسخه‌دار MySQL 8+/MariaDB-compatible است؛ تست CI با MySQL واقعی نیز اجرا می‌شود.
 
-```text
-version: 0001
-name: create_core_tables
-requires: null
-checksum: sha256:...
-```
+## داده اولیه
 
-ثبت اجرا باید حداقل version، checksum، started_at، finished_at، status، release_id و error_code را نگه دارد. checksum فایل اجراشده با checksum ثبت‌شده مقایسه می‌شود تا فایل نسخه قبلی بی‌صدا تغییر نکند.
+IdentitySeeder فقط permission و roleهای system را ایجاد می‌کند. هیچ User، owner، password یا token ایجاد نمی‌شود؛ Installer آینده باید نخستین owner را با جریان امن بسازد.
 
-## سازگاری MySQL
-
-- engine ترجیحی InnoDB؛
-- charset پیش‌فرض `utf8mb4`؛
-- زمان‌ها UTC در DB و تبدیل در نمایش؛
-- indexها با درنظرگرفتن محدودیت طول MySQL و collation انتخاب شوند؛
-- migrationهای طولانی باید مرحله‌ای و قابل resume باشند؛
-- foreign key و transaction فقط در محدوده‌ای استفاده شوند که با نسخه هدف MySQL/MariaDB سازگار باشد.
-
-## تفکیک داده سایت
-
-محتوا، media، تنظیمات و themeهای نصب‌شده در release هسته قرار نمی‌گیرند. update باید فقط schemaهای core و فایل‌های allowlist‌شده را لمس کند. داده اختصاصی سایت امین seed یا fixture CMS نخواهد بود.
+فهرست schemaهای content، media، theme، update و backup در فازهای مربوط به خود تکمیل خواهد شد.

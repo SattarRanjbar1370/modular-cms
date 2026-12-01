@@ -1,17 +1,36 @@
 # تغییرات
 
+## Unreleased — Phase 2.1 — 2026-12-01
+
+### Added
+
+- مدل‌های Human/User و Agent با وضعیت، انقضا، مسئول و محدودیت عملیاتی؛
+- مالک singleton و انتقال امن مالکیت؛
+- role/permission registry، grant مستقیم allow/deny و deny precedence؛
+- API token با hash، expiry، revoke، rotate، ability و resource scope؛
+- ورود، خروج، Laravel password broker، نشست‌های قابل لغو و TOTP/recovery code؛
+- security event و audit log با request id؛
+- API نسخه‌دار هویت و مدیریت حداقلی user/agent/access/token؛
+- migration و SQL نسخه‌دار identity با تست parity؛
+- مستندات هویت، احراز هویت، مجوزدهی و Agent API.
+
+### Deferred
+
+- پنل گرافیکی کامل کاربران و نقش‌ها؛
+- مدیریت محتوا، رسانه، قالب و آمار؛
+- Installer/Updater/Recovery/Backup عملیاتی؛
+- OpenAPI generator، MCP adapter و resource authorization در ماژول‌های آینده.
+
 ## Unreleased — CI Compatibility Fix — 2026-12-01
 
-### Fixed
-
-- Composer lock resolution is now constrained to the declared PHP 8.3 minimum so both CI matrix versions can install the same lock file.
-- GitHub Actions checkout upgraded to `actions/checkout@v5` for the current runner runtime.
+- Composer lock resolution is constrained to the declared PHP 8.3 minimum.
+- GitHub Actions checkout uses actions/checkout@v5.
 
 ## Unreleased — Pre-Phase 2 Quality Baseline — 2026-12-01
 
 ### Added
 
-- دستورالعمل دائمی توسعه در `AGENTS.md`؛
+- دستورالعمل دائمی توسعه در AGENTS.md؛
 - GitHub Actions برای Composer validation، Composer security audit، Pint و PHPUnit روی PHP 8.3 و 8.4؛
 - سیاست گسترده‌تر gitignore برای دیتابیس محلی، dump، backup، release archive و secret fileها.
 
