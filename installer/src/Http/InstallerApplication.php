@@ -10,6 +10,7 @@ use Installer\Security\AttemptLimiter;
 use Installer\Security\InstallationLock;
 use Installer\Security\SessionManager;
 use Installer\Security\SetupTokenStore;
+use Installer\State\InstallationMarker;
 use Installer\State\InstallationState;
 use Installer\Support\Paths;
 use RuntimeException;
@@ -26,6 +27,7 @@ final class InstallerApplication
         private readonly AttemptLimiter $attempts,
         private readonly InstallationLock $lock,
         private readonly EnvironmentDiagnostics $diagnostics,
+        private readonly InstallationMarker $marker,
     ) {}
 
     public function handle(): void
@@ -36,6 +38,21 @@ final class InstallerApplication
             $path = rtrim((string) (parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/installer/'), PHP_URL_PATH) ?: '/installer/'), '/');
             $path = $path === '' ? '/installer' : $path;
             $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+            if ($method === 'POST' && $path === '/installer/logout') {
+                $this->logout();
+
+                return;
+            }
+            if ($this->marker->isInstalled()) {
+                if ($method === 'GET' && $path === '/installer') {
+                    $this->installedPage();
+
+                    return;
+                }
+                $this->respond('نصب قبلاً تکمیل شده و نصاب قفل است.', 410);
+
+                return;
+            }
             if ($method === 'GET' && $path === '/installer') {
                 $this->page();
 
@@ -51,12 +68,6 @@ final class InstallerApplication
 
                 return;
             }
-            if ($method === 'POST' && $path === '/installer/logout') {
-                $this->session->logout();
-                $this->redirect('/installer/');
-
-                return;
-            }
             $this->respond('صفحه موردنظر پیدا نشد.', 404);
         } catch (RuntimeException) {
             $this->respond('نصاب در حال حاضر نمی‌تواند درخواست را پردازش کند.', 503);
@@ -67,6 +78,11 @@ final class InstallerApplication
 
     private function login(): void
     {
+        if ($this->marker->isInstalled()) {
+            $this->respond('نصب قبلاً تکمیل شده و ورود به نصاب ممکن نیست.', 410);
+
+            return;
+        }
         if (! $this->session->validCsrf($_POST['csrf'] ?? null)) {
             $this->respond('درخواست امنیتی معتبر نیست.', 400);
 
@@ -95,6 +111,11 @@ final class InstallerApplication
 
     private function runDiagnostics(): void
     {
+        if ($this->marker->isInstalled()) {
+            $this->respond('نصب قبلاً تکمیل شده و اجرای عملیات نصاب ممکن نیست.', 410);
+
+            return;
+        }
         if (! $this->session->authenticated()) {
             $this->redirect('/installer/');
 
@@ -121,6 +142,23 @@ final class InstallerApplication
             $this->lock->release();
         }
         $this->redirect('/installer/');
+    }
+
+    private function logout(): void
+    {
+        if (! $this->session->validCsrf($_POST['csrf'] ?? null)) {
+            $this->respond('درخواست امنیتی معتبر نیست.', 400);
+
+            return;
+        }
+        $this->session->logout();
+        $this->redirect('/installer/');
+    }
+
+    private function installedPage(): void
+    {
+        http_response_code(410);
+        $this->respondHtml('<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Modular CMS Installer</title></head><body><main><h1>Modular CMS</h1><p>نصب قبلاً تکمیل شده است و نصاب مستقل قفل شده است.</p></main></body></html>');
     }
 
     private function page(): void

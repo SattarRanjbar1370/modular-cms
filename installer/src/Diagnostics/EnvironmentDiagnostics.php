@@ -102,7 +102,18 @@ final class EnvironmentDiagnostics
     {
         $public = $this->paths->publicRoot();
         $sensitive = ['.env', 'app', 'bootstrap', 'config', 'database', 'storage', 'vendor'];
-        $exposed = array_values(array_filter($sensitive, static fn (string $path): bool => file_exists($public.DIRECTORY_SEPARATOR.$path)));
+        $exposed = array_values(array_filter($sensitive, static fn (string $path): bool => file_exists($public.DIRECTORY_SEPARATOR.$path) || is_link($public.DIRECTORY_SEPARATOR.$path)));
+
+        if (is_dir($public)) {
+            $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($public, \FilesystemIterator::SKIP_DOTS));
+            foreach ($iterator as $file) {
+                if (! $file instanceof \SplFileInfo || ! $file->isLink()) {
+                    continue;
+                }
+                $relative = ltrim(str_replace($public, '', $file->getPathname()), DIRECTORY_SEPARATOR);
+                $exposed[] = 'symlink:'.$relative;
+            }
+        }
 
         $installerEntry = $public.DIRECTORY_SEPARATOR.'installer';
         if (is_dir($installerEntry)) {

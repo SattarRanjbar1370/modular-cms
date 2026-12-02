@@ -45,6 +45,11 @@ final class Paths
         return $this->stateDirectory().DIRECTORY_SEPARATOR.'state.json';
     }
 
+    public function installationMarkerFile(): string
+    {
+        return $this->stateDirectory().DIRECTORY_SEPARATOR.'installed.marker';
+    }
+
     public function loginAttemptsFile(): string
     {
         return $this->stateDirectory().DIRECTORY_SEPARATOR.'login-attempts.json';

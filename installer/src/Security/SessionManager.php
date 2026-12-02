@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Installer\Security;
 
+use Installer\Support\PathGuard;
 use Installer\Support\Paths;
 use RuntimeException;
 
@@ -18,12 +19,21 @@ final class SessionManager
 
             return;
         }
+        $stateDirectory = $this->paths->ensureStateDirectory();
         $sessions = $this->paths->sessionsDirectory();
+        if (is_link($sessions)) {
+            throw new RuntimeException('Installer sessions cannot be stored through a symlink.');
+        }
         if (! is_dir($sessions) && ! mkdir($sessions, 0700, true) && ! is_dir($sessions)) {
             throw new RuntimeException('Installer sessions cannot be initialized.');
         }
+        PathGuard::assertWithin($stateDirectory, $sessions);
         session_name('modular_cms_installer');
         session_save_path($sessions);
+        $sessionId = $_COOKIE[session_name()] ?? null;
+        if (is_string($sessionId) && preg_match('/\A[a-zA-Z0-9,-]+\z/', $sessionId) === 1 && is_link($sessions.DIRECTORY_SEPARATOR.'sess_'.$sessionId)) {
+            throw new RuntimeException('Installer session files cannot be symlinks.');
+        }
         session_set_cookie_params([
             'lifetime' => 0,
             'path' => '/installer',
@@ -60,7 +70,14 @@ final class SessionManager
         $_SESSION = [];
         if (ini_get('session.use_cookies')) {
             $params = session_get_cookie_params();
-            setcookie(session_name(), '', time() - 42000, (string) ($params['path'] ?? '/'), (string) ($params['domain'] ?? ''), (bool) ($params['secure'] ?? false), (bool) ($params['httponly'] ?? true));
+            setcookie(session_name(), '', [
+                'expires' => time() - 42000,
+                'path' => (string) ($params['path'] ?? '/'),
+                'domain' => (string) ($params['domain'] ?? ''),
+                'secure' => (bool) ($params['secure'] ?? false),
+                'httponly' => (bool) ($params['httponly'] ?? true),
+                'samesite' => (string) ($params['samesite'] ?? 'Strict'),
+            ]);
         }
         session_destroy();
     }
@@ -75,9 +92,10 @@ final class SessionManager
 
     public function validCsrf(?string $token): bool
     {
-        $expected = $this->csrf();
+        $this->start();
+        $expected = $_SESSION['csrf'] ?? null;
 
-        return is_string($token) && $token !== '' && hash_equals($expected, $token);
+        return is_string($expected) && is_string($token) && $token !== '' && hash_equals($expected, $token);
     }
 
     public function flash(string $key, mixed $value = null): mixed

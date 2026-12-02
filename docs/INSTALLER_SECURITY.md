@@ -13,7 +13,8 @@
 
 - cookie نشست `HttpOnly`، `SameSite=Strict` و در HTTPS دارای `Secure` است؛
 - نشست پس از ورود regenerate می‌شود و عمر محدودی دارد؛
-- login به CSRF و rate limit وابسته است؛
+- login و logout فقط با درخواست POST و CSRF معتبر انجام می‌شوند؛ درخواست logout نامعتبر نشست را تغییر نمی‌دهد؛
+- login به rate limit وابسته است و تلاش‌های ناموفق در مسیر private ثبت می‌شوند؛
 - اجرای Diagnostics با lock فایل و `flock` از اجرای هم‌زمان جلوگیری می‌کند؛
 - lock، state، attempt counter و session در مسیر خارج از public و با نوشتن اتمیک ذخیره می‌شوند؛
 - جزئیات Diagnostics فقط پس از احراز Setup Token در همان نشست نمایش داده می‌شود؛
@@ -23,6 +24,12 @@
 ## مرز عمومی و مسیرها
 
 فقط `public/installer/index.php` و assetهای عمومی مجازند در document root باشند. `app`، `bootstrap`، `config`، `database`، `vendor`، `.env`، `storage` و سورس داخلی نصاب نباید از وب قابل دریافت باشند. Path Guard مسیرهای state را داخل storage معتبر نگه می‌دارد و symlink را برای این مسیرها رد می‌کند.
+
+## نشانگر نصب نهایی
+
+نصاب برای تشخیص نصب واقعی به `storage/installer/installed.marker` مستقل از `state.json` تکیه می‌کند. اگر `state.json` به‌تنهایی مقدار `installed` داشته باشد، نصاب آزمایشی قفل نمی‌شود. marker باید خارج از public، غیرقابل‌جایگزینی با symlink و دارای محتوای معتبر باشد؛ marker نامعتبر باعث توقف کنترل‌شده عملیات می‌شود. فعال‌سازی marker در مسیر واقعی نصب به فاز ۳.۳ موکول شده و فاز ۳.۱.۱ آن را روی پروژه فعال نمی‌کند.
+
+فقط پس از فعال بودن marker، ورود با Setup Token قدیمی و اجرای Diagnostics یا عملیات نصاب مسدود می‌شود. خروج امن همچنان فقط با POST و CSRF معتبر اجازه دارد تا نشست باقی‌مانده قابل بستن باشد.
 
 ## محدودیت فاز
 

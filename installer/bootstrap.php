@@ -8,6 +8,7 @@ use Installer\Security\AttemptLimiter;
 use Installer\Security\InstallationLock;
 use Installer\Security\SessionManager;
 use Installer\Security\SetupTokenStore;
+use Installer\State\InstallationMarker;
 use Installer\State\InstallationState;
 use Installer\Support\Paths;
 
@@ -25,15 +26,17 @@ spl_autoload_register(static function (string $class): void {
 });
 
 $config = require __DIR__.'/config.php';
-$paths = new Paths(dirname(__DIR__));
+$paths = new Paths(defined('INSTALLER_PROJECT_ROOT') ? (string) constant('INSTALLER_PROJECT_ROOT') : dirname(__DIR__));
+$marker = new InstallationMarker($paths);
 
 return new InstallerApplication(
     $config,
     $paths,
     new SetupTokenStore($paths),
-    new InstallationState($paths),
+    new InstallationState($paths, $marker),
     new SessionManager($paths, (int) $config['session_ttl']),
     new AttemptLimiter($paths, (int) $config['login_window'], (int) $config['login_attempts']),
     new InstallationLock($paths),
     new EnvironmentDiagnostics($paths, $config),
+    $marker,
 );

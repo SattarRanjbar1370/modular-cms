@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Installer\Security;
 
 use Installer\Support\Paths;
+use RuntimeException;
 
 final class InstallationLock
 {
@@ -18,7 +19,11 @@ final class InstallationLock
         if ($this->handle !== null) {
             return true;
         }
-        $file = $this->paths->ensureStateDirectory().DIRECTORY_SEPARATOR.'install.lock';
+        $this->paths->ensureStateDirectory();
+        $file = $this->paths->lockFile();
+        if (is_link($file)) {
+            throw new RuntimeException('The installer lock cannot be a symlink.');
+        }
         $handle = fopen($file, 'c+');
         if ($handle === false || ! flock($handle, LOCK_EX | LOCK_NB)) {
             if (is_resource($handle)) {

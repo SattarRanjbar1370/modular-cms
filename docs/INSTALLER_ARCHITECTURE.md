@@ -22,6 +22,7 @@ public/installer/
   index.php                 # تنها entry point عمومی
   assets/installer.css
 storage/installer/           # خارج از public؛ runtime محلی و production
+  installed.marker           # فقط پس از نصب واقعی در فاز ۳.۳ فعال می‌شود
 ```
 
 `public/installer/index.php` فقط bootstrap مستقل را فراخوانی می‌کند. فایل‌های داخلی `installer/src`، hash توکن، state، session و lock نباید داخل document root قابل دریافت باشند.
@@ -34,6 +35,8 @@ storage/installer/           # خارج از public؛ runtime محلی و produc
 - `POST /installer/logout`: پایان نشست و حذف cookie.
 
 در این فاز state فقط وضعیت Diagnostics را ثبت می‌کند و هیچ مسیر موفقی برای اعلام نصب نهایی وجود ندارد. وضعیت‌ها شامل `not_started`، `diagnostics_running`، `diagnostics_failed` و `diagnostics_passed` هستند؛ وضعیت‌های مراحل بعد نیز به‌صورت محافظت‌شده در مدل state رزرو شده‌اند.
+
+`installed.marker` منبع مستقل تشخیص نصب واقعی است. مقدار `installed` در `state.json` به‌تنهایی اعتبار امنیتی ندارد و نمی‌تواند یک نصب آزمایشی را قفل کند. ایجاد marker فقط برای flow واقعی نصب رزرو شده و در فاز ۳.۱.۱ اجرا نمی‌شود.
 
 ## استقرار ترجیحی
 

@@ -22,6 +22,7 @@
 /storage/installer/*.json
 /storage/installer/*.hash
 /storage/installer/*.lock
+/storage/installer/*.marker
 /storage/installer/sessions/
 /storage/logs/*
 !/storage/logs/.gitignore

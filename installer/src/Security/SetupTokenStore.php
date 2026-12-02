@@ -13,7 +13,14 @@ final class SetupTokenStore
 
     public function configured(): bool
     {
-        return is_file($this->paths->setupTokenFile()) && is_readable($this->paths->setupTokenFile());
+        try {
+            $this->paths->ensureStateDirectory();
+        } catch (RuntimeException) {
+            return false;
+        }
+        $file = $this->paths->setupTokenFile();
+
+        return ! is_link($file) && is_file($file) && is_readable($file);
     }
 
     public function verify(string $token): bool
@@ -21,7 +28,11 @@ final class SetupTokenStore
         if ($token === '' || ! $this->configured()) {
             return false;
         }
-        $hash = file_get_contents($this->paths->setupTokenFile());
+        $file = $this->paths->setupTokenFile();
+        if (is_link($file)) {
+            return false;
+        }
+        $hash = file_get_contents($file);
         if ($hash === false) {
             return false;
         }

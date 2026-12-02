@@ -1,5 +1,22 @@
 # تغییرات
 
+## Unreleased — Phase 3.1.1 Installer Security Hardening — 2026-12-02
+
+### Security Fixes
+
+- الزام POST و CSRF معتبر برای logout و حفظ نشست در درخواست نامعتبر؛
+- اضافه‌شدن marker مستقل نصب خارج از public و بی‌اعتبار کردن `state.json` قابل ویرایش برای قفل‌کردن نصب آزمایشی؛
+- مسدودسازی Setup Token قدیمی و عملیات نصاب پس از فعال شدن marker؛
+- تقویت کنترل symlink برای state، session، token، lock و مسیرهای عمومی حساس؛
+- حفظ استقلال نصاب از Laravel، vendor، `.env` و دیتابیس.
+
+### Tests
+
+- تست HTTP مستقل برای logout، CSRF، session fixation، expiration و rate limit؛
+- تست marker نصب و بی‌اثر بودن state جعلی؛
+- تست exposure و symlink در مسیرهای public/private؛
+- تست نبود token خام در فایل‌های runtime.
+
 ## Unreleased — Phase 3.1 Independent Installer Bootstrap — 2026-12-02
 
 ### Added

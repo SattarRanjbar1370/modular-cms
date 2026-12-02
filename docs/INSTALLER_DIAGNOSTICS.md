@@ -38,3 +38,5 @@ php installer/bin/generate-setup-token.php
 ## تفسیر خطا
 
 `diagnostics_passed` فقط به معنی آماده بودن محیط برای فاز بعد است، نه نصب شدن CMS. `database.deferred` باید در این فاز `skipped` باشد. در محیطی که document root روی ریشه پروژه قرار دارد، بررسی جداسازی مسیر باید `failed` شود و نباید نادیده گرفته شود.
+
+وجود symlink در مسیرهای private یا public حساس، خطای امنیتی محسوب می‌شود. بررسی‌ها باید مستقل از Laravel بتوانند مسیر state، session، token، lock و فایل‌های داخلی عمومی را تشخیص دهند.

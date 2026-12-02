@@ -15,7 +15,7 @@ final class InstallationState
 
     private readonly JsonFileStore $store;
 
-    public function __construct(Paths $paths)
+    public function __construct(Paths $paths, private readonly InstallationMarker $marker)
     {
         $this->store = new JsonFileStore($paths->stateFile(), $paths);
     }
@@ -23,16 +23,28 @@ final class InstallationState
     /** @return array<string, mixed> */
     public function current(): array
     {
-        return $this->store->read([
+        $state = $this->store->read([
             'status' => 'not_started',
             'updated_at' => null,
             'diagnostics' => null,
         ]);
+
+        if ($this->marker->isInstalled()) {
+            $state['status'] = 'installed';
+        } elseif (($state['status'] ?? null) === 'installed') {
+            // An editable state.json must never lock the installer.
+            $state['status'] = 'not_started';
+        }
+
+        return $state;
     }
 
     /** @param list<DiagnosticResult> $results */
     public function recordDiagnostics(array $results): array
     {
+        if ($this->marker->isInstalled()) {
+            throw new RuntimeException('The application is already installed.');
+        }
         $blocking = array_values(array_filter($results, static fn (DiagnosticResult $result): bool => $result->blocksInstallation()));
         $state = $this->current();
         $state['status'] = $blocking === [] ? 'diagnostics_passed' : 'diagnostics_failed';
@@ -50,10 +62,10 @@ final class InstallationState
 
     public function beginDiagnostics(): array
     {
-        $state = $this->current();
-        if ($state['status'] === 'installed') {
+        if ($this->marker->isInstalled()) {
             throw new RuntimeException('The application is already installed.');
         }
+        $state = $this->current();
         $state['status'] = 'diagnostics_running';
         $state['updated_at'] = gmdate(DATE_ATOM);
         $this->store->write($state);

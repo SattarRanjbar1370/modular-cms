@@ -18,6 +18,9 @@ final class PathGuard
 
     public static function assertWithin(string $base, string $candidate): string
     {
+        if (self::hasSymlinkComponent($base) || self::hasSymlinkComponent($candidate)) {
+            throw new RuntimeException('Symlinked paths are not accepted for installer state.');
+        }
         $resolvedBase = realpath($base);
         if ($resolvedBase === false) {
             throw new RuntimeException('The protected base path is unavailable.');
@@ -26,11 +29,23 @@ final class PathGuard
         if ($resolvedCandidate === false || ! self::isWithin($resolvedBase, $resolvedCandidate)) {
             throw new RuntimeException('The requested path is outside the protected directory.');
         }
-        if (is_link($resolvedCandidate)) {
-            throw new RuntimeException('Symlinked paths are not accepted for installer state.');
-        }
 
         return $resolvedCandidate;
+    }
+
+    private static function hasSymlinkComponent(string $path): bool
+    {
+        $current = $path;
+        while (true) {
+            if (is_link($current)) {
+                return true;
+            }
+            $parent = dirname($current);
+            if ($parent === $current) {
+                return false;
+            }
+            $current = $parent;
+        }
     }
 
     private static function normalize(string $path): string

@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace Tests\Installer;
 
 use Installer\Diagnostics\DiagnosticResult;
+use Installer\Diagnostics\EnvironmentDiagnostics;
 use Installer\Security\InstallationLock;
 use Installer\Security\SetupTokenStore;
+use Installer\State\InstallationMarker;
 use Installer\State\InstallationState;
+use Installer\Support\JsonFileStore;
 use Installer\Support\Paths;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 class InstallerStandaloneTest extends TestCase
 {
@@ -42,6 +46,7 @@ class InstallerStandaloneTest extends TestCase
         mkdir($root.'/storage', 0750, true);
         $paths = new Paths($root);
         $store = new SetupTokenStore($paths);
+        $marker = new InstallationMarker($paths);
         $token = 'local-test-token-'.bin2hex(random_bytes(8));
         $store->writeHash(password_hash($token, PASSWORD_DEFAULT));
 
@@ -49,7 +54,7 @@ class InstallerStandaloneTest extends TestCase
         $this->assertFalse($store->verify('wrong-token'));
         $this->assertStringNotContainsString($token, (string) file_get_contents($paths->setupTokenFile()));
 
-        $state = new InstallationState($paths);
+        $state = new InstallationState($paths, $marker);
         $this->assertSame('not_started', $state->current()['status']);
         $state->beginDiagnostics();
         $state->recordDiagnostics([new DiagnosticResult('test', 'Test', 'Test', 'passed', 'critical', 'None')]);
@@ -63,6 +68,88 @@ class InstallerStandaloneTest extends TestCase
         $this->assertTrue($second->acquire());
         $second->release();
         $this->removeDirectory($root);
+    }
+
+    public function test_editable_state_cannot_lock_a_trial_but_protected_marker_does(): void
+    {
+        $root = $this->temporaryRoot();
+        mkdir($root.'/storage', 0750, true);
+        $paths = new Paths($root);
+        $marker = new InstallationMarker($paths);
+        $state = new InstallationState($paths, $marker);
+
+        (new JsonFileStore($paths->stateFile(), $paths))->write(['status' => 'installed']);
+        $this->assertSame('not_started', $state->current()['status']);
+        $state->beginDiagnostics();
+
+        $marker->activate();
+        $this->assertTrue($marker->isInstalled());
+        $this->assertSame('installed', $state->current()['status']);
+        $this->expectException(RuntimeException::class);
+        $state->beginDiagnostics();
+    }
+
+    public function test_private_path_guard_and_public_exposure_reject_symlinks(): void
+    {
+        if (! function_exists('symlink')) {
+            $this->markTestSkipped('Symlink support is unavailable.');
+        }
+
+        $root = $this->temporaryRoot();
+        mkdir($root.'/storage', 0750, true);
+        mkdir($root.'/public', 0750, true);
+        mkdir($root.'/outside', 0750, true);
+        $stateLink = $root.'/storage/installer';
+        if (! @symlink($root.'/outside', $stateLink)) {
+            $this->removeDirectory($root);
+            $this->markTestSkipped('The current PHP process cannot create symlinks.');
+        }
+
+        $this->expectException(RuntimeException::class);
+        (new Paths($root))->ensureStateDirectory();
+    }
+
+    public function test_public_exposure_diagnostic_reports_sensitive_symlink(): void
+    {
+        if (! function_exists('symlink')) {
+            $this->markTestSkipped('Symlink support is unavailable.');
+        }
+
+        $root = $this->temporaryRoot();
+        mkdir($root.'/storage', 0750, true);
+        mkdir($root.'/public', 0750, true);
+        mkdir($root.'/private-app', 0750, true);
+        if (! @symlink($root.'/private-app', $root.'/public/app')) {
+            $this->removeDirectory($root);
+            $this->markTestSkipped('The current PHP process cannot create symlinks.');
+        }
+
+        $results = (new EnvironmentDiagnostics(new Paths($root), require $this->projectRoot().'/installer/config.php'))->run();
+        $exposure = array_values(array_filter($results, static fn ($result): bool => $result->id === 'filesystem.public_exposure'))[0];
+        $this->assertSame('failed', $exposure->status);
+        $this->assertContains('app', $exposure->details['exposed_paths']);
+        $this->removeDirectory($root);
+    }
+
+    public function test_installation_marker_symlink_is_not_accepted(): void
+    {
+        if (! function_exists('symlink')) {
+            $this->markTestSkipped('Symlink support is unavailable.');
+        }
+
+        $root = $this->temporaryRoot();
+        mkdir($root.'/storage', 0750, true);
+        $paths = new Paths($root);
+        $paths->ensureStateDirectory();
+        $outside = $root.'/outside.marker';
+        file_put_contents($outside, 'MODULAR_CMS_INSTALLATION_COMPLETED_V1');
+        if (! @symlink($outside, $paths->installationMarkerFile())) {
+            $this->removeDirectory($root);
+            $this->markTestSkipped('The current PHP process cannot create symlinks.');
+        }
+
+        $this->expectException(RuntimeException::class);
+        (new InstallationMarker($paths))->isInstalled();
     }
 
     /** @return array{0: int, 1: string} */
