@@ -45,3 +45,7 @@ Migration `2026_12_02_000500_add_revision_counters_to_content_tables.php` ستو
 Migration `2026_12_02_000600_complete_module_registry.php` ستون‌های manifest و health رجیستری ماژول را برای نصب‌های قبلی به‌صورت افزایشی اضافه می‌کند. قرارداد SQL مستقل آن `database/versions/0005_module_registry_contract.sql` است؛ این نسخه فقط metadata اعلانی اضافه می‌کند و داده ماژول‌ها را حذف نمی‌کند. SQLهای `0004` و `0005` برای MySQL 8.4 با `ADD COLUMN` استاندارد نوشته شده‌اند؛ SQL runner آینده باید تاریخچه نسخه را ثبت کند و در ارتقا، وجود ستون را پیش از اجرای نسخه preflight کند.
 
 Media، theme، update و backup در فازهای مربوط تکمیل خواهند شد. قراردادهای آن‌ها در فاز ۲.۴ تعریف شده‌اند، اما جدول یا storage اجرایی ساخته نشده است.
+
+## اجرای مستقل نصاب در فاز ۳.۲
+
+نصاب مستقل با PDO به MySQL متصل می‌شود و پیش از هر تغییر، وضعیت دیتابیس، مجوزها، charset، collation و جدول‌های نامرتبط را بررسی می‌کند. تاریخچه اجرای SQL در `cms_schema_versions` با checksum و وضعیت recovery ثبت می‌شود. اجرای هم‌زمان با lock فایل و advisory lock دیتابیس کنترل می‌شود. این مسیر به `modular_cms_local` یا migrationهای Laravel متصل نمی‌شود و marker نصب واقعی را فعال نمی‌کند.

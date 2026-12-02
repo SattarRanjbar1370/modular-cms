@@ -2,12 +2,18 @@
 
 declare(strict_types=1);
 
+use Installer\Database\DatabaseLock;
+use Installer\Database\DatabasePreflight;
+use Installer\Database\PdoConnectionFactory;
 use Installer\Diagnostics\EnvironmentDiagnostics;
 use Installer\Http\InstallerApplication;
 use Installer\Security\AttemptLimiter;
 use Installer\Security\InstallationLock;
 use Installer\Security\SessionManager;
 use Installer\Security\SetupTokenStore;
+use Installer\Sql\SqlHistoryStore;
+use Installer\Sql\SqlRunner;
+use Installer\Sql\SqlVersionCatalog;
 use Installer\State\InstallationMarker;
 use Installer\State\InstallationState;
 use Installer\Support\Paths;
@@ -28,6 +34,7 @@ spl_autoload_register(static function (string $class): void {
 $config = require __DIR__.'/config.php';
 $paths = new Paths(defined('INSTALLER_PROJECT_ROOT') ? (string) constant('INSTALLER_PROJECT_ROOT') : dirname(__DIR__));
 $marker = new InstallationMarker($paths);
+$catalog = new SqlVersionCatalog($paths);
 
 return new InstallerApplication(
     $config,
@@ -39,4 +46,8 @@ return new InstallerApplication(
     new InstallationLock($paths),
     new EnvironmentDiagnostics($paths, $config),
     $marker,
+    new PdoConnectionFactory,
+    new DatabasePreflight,
+    $catalog,
+    new SqlRunner($catalog, new DatabasePreflight, new SqlHistoryStore, new DatabaseLock, $marker),
 );

@@ -89,6 +89,11 @@ jobs:
       - name: Verify HTML sanitizer extensions
         run: php -r 'foreach (["dom", "libxml"] as $extension) { if (!extension_loaded($extension)) { fwrite(STDERR, "Missing sanitizer extension\n"); exit(1); } }'
 
+      - name: Prepare independent installer database
+        env:
+          MYSQL_ROOT_PASSWORD: root_password
+        run: mysql --protocol=tcp -h 127.0.0.1 -uroot -p"$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS modular_cms_installer_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON modular_cms_installer_test.* TO 'modular'@'%'; FLUSH PRIVILEGES;"
+
       - name: Prepare test environment
         run: |
           cp .env.example .env
@@ -105,4 +110,9 @@ jobs:
           DB_DATABASE: modular_cms_test
           DB_USERNAME: modular
           DB_PASSWORD: modular_password
+          INSTALLER_DB_DATABASE: modular_cms_installer_test
+          INSTALLER_DB_HOST: 127.0.0.1
+          INSTALLER_DB_PORT: 3306
+          INSTALLER_DB_USERNAME: modular
+          INSTALLER_DB_PASSWORD: modular_password
         run: vendor/bin/phpunit --configuration=phpunit.mysql.xml --testdox

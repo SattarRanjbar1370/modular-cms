@@ -1,5 +1,24 @@
 # تغییرات
 
+## Unreleased — Phase 3.2 Database Connection and SQL Runner — 2026-12-02
+
+### Added
+
+- اتصال مستقل PDO MySQL با اعتبارسنجی ورودی، `utf8mb4`، timeout و prepared statement واقعی؛
+- preflight و طبقه‌بندی دیتابیس بدون حذف جدول یا داده؛
+- کاتالوگ checksumدار SQL، تاریخچه `cms_schema_versions` و اجرای نسخه‌های ۰۰۰۱ تا ۰۰۰۵؛
+- recovery کنترل‌شده برای اجرای ناقص DDL و بررسی postcondition؛
+- قفل فایل و advisory lock MySQL؛
+- فرم مرحله دوم نصاب برای test، preflight و اجرای صریح SQL؛
+- تست‌های SQLite و MySQL برای نصب تازه، recovery، checksum، foreign database، lock و ورودی‌های نامعتبر.
+
+### Security
+
+- رمز دیتابیس در session، state، URL، log و repository ذخیره نمی‌شود؛
+- خطاهای PDO و SQL به کدهای کنترل‌شده تبدیل می‌شوند؛
+- دیتابیس foreign یا schema ناشناخته تصاحب نمی‌شود؛
+- تست‌های MySQL فقط از دیتابیس‌های اختصاصی استفاده می‌کنند و `modular_cms_local` را لمس نمی‌کنند.
+
 ## Unreleased — Phase 3.1.1 Installer Security Hardening — 2026-12-02
 
 ### Security Fixes

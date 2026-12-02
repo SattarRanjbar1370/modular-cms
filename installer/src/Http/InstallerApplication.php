@@ -4,12 +4,19 @@ declare(strict_types=1);
 
 namespace Installer\Http;
 
+use Installer\Database\DatabaseConfig;
+use Installer\Database\DatabasePreflight;
+use Installer\Database\InstallerDatabaseException;
+use Installer\Database\PdoConnectionFactory;
 use Installer\Diagnostics\DiagnosticResult;
 use Installer\Diagnostics\EnvironmentDiagnostics;
 use Installer\Security\AttemptLimiter;
 use Installer\Security\InstallationLock;
 use Installer\Security\SessionManager;
 use Installer\Security\SetupTokenStore;
+use Installer\Sql\SqlRunner;
+use Installer\Sql\SqlRunnerException;
+use Installer\Sql\SqlVersionCatalog;
 use Installer\State\InstallationMarker;
 use Installer\State\InstallationState;
 use Installer\Support\Paths;
@@ -28,6 +35,10 @@ final class InstallerApplication
         private readonly InstallationLock $lock,
         private readonly EnvironmentDiagnostics $diagnostics,
         private readonly InstallationMarker $marker,
+        private readonly PdoConnectionFactory $databaseFactory,
+        private readonly DatabasePreflight $databasePreflight,
+        private readonly SqlVersionCatalog $sqlCatalog,
+        private readonly SqlRunner $sqlRunner,
     ) {}
 
     public function handle(): void
@@ -65,6 +76,16 @@ final class InstallerApplication
             }
             if ($method === 'POST' && $path === '/installer/diagnostics') {
                 $this->runDiagnostics();
+
+                return;
+            }
+            if ($method === 'POST' && $path === '/installer/database/test') {
+                $this->testDatabase();
+
+                return;
+            }
+            if ($method === 'POST' && $path === '/installer/database/run') {
+                $this->runDatabase();
 
                 return;
             }
@@ -144,6 +165,154 @@ final class InstallerApplication
         $this->redirect('/installer/');
     }
 
+    private function testDatabase(): void
+    {
+        if (! $this->session->authenticated()) {
+            $this->redirect('/installer/');
+        }
+        if (! $this->session->validCsrf($_POST['csrf'] ?? null)) {
+            $this->respond('درخواست امنیتی معتبر نیست.', 400);
+
+            return;
+        }
+        if (! $this->secureDatabaseTransport()) {
+            $this->recordDatabaseFailure('INSECURE_TRANSPORT', 'برای ارسال مشخصات دیتابیس در محیط production باید HTTPS فعال باشد.');
+            $this->redirect('/installer/');
+        }
+        if (! $this->lock->acquire()) {
+            $this->session->flash('error', 'یک عملیات دیگر در حال اجراست.');
+            $this->redirect('/installer/');
+        }
+        try {
+            $config = $this->databaseConfigFromRequest();
+            $this->session->setDatabaseSafeForm($config->safeArray());
+            $pdo = $this->databaseFactory->connect($config);
+            $inspection = $this->databasePreflight->inspect($pdo, $this->marker->isInstalled());
+            $this->session->setDatabaseResult($inspection->toArray());
+            $this->session->flash($inspection->canProceed ? 'success' : 'error', $inspection->message);
+        } catch (InstallerDatabaseException $exception) {
+            $this->recordDatabaseFailure($exception->errorCode(), $this->databaseMessage($exception->errorCode()));
+        } catch (RuntimeException) {
+            $this->recordDatabaseFailure('DB_OPERATION_FAILED', 'عملیات دیتابیس با خطای کنترل‌شده متوقف شد.');
+        } finally {
+            $this->lock->release();
+        }
+        $this->redirect('/installer/');
+    }
+
+    private function runDatabase(): void
+    {
+        if (! $this->session->authenticated()) {
+            $this->redirect('/installer/');
+        }
+        if (! $this->session->validCsrf($_POST['csrf'] ?? null)) {
+            $this->respond('درخواست امنیتی معتبر نیست.', 400);
+
+            return;
+        }
+        if ((string) ($_POST['confirm'] ?? '') !== '1') {
+            $this->respond('تأیید صریح اجرای SQL الزامی است.', 400);
+
+            return;
+        }
+        if (! $this->secureDatabaseTransport()) {
+            $this->recordDatabaseFailure('INSECURE_TRANSPORT', 'برای ارسال مشخصات دیتابیس در محیط production باید HTTPS فعال باشد.');
+            $this->redirect('/installer/');
+        }
+        if (! $this->lock->acquire()) {
+            $this->session->flash('error', 'یک عملیات دیگر در حال اجراست.');
+            $this->redirect('/installer/');
+        }
+        try {
+            if ($this->marker->isInstalled()) {
+                throw new SqlRunnerException('CMS_ALREADY_INSTALLED', 'The CMS installation marker is active.');
+            }
+            $config = $this->databaseConfigFromRequest();
+            $this->session->setDatabaseSafeForm($config->safeArray());
+            $pdo = $this->databaseFactory->connect($config);
+            $run = $this->sqlRunner->run($pdo, $config);
+            $result = array_merge($this->session->databaseResult(), [
+                'status' => 'cms_initialized',
+                'can_proceed' => false,
+                'message' => 'ساختار دیتابیس با موفقیت آماده شد؛ تکمیل نصب در فاز ۳.۳ انجام می‌شود.',
+                'error_code' => null,
+            ], $run->toArray());
+            $this->session->setDatabaseResult($result);
+            $this->session->flash('success', $result['message']);
+        } catch (SqlRunnerException $exception) {
+            $this->recordDatabaseFailure($exception->errorCode(), $this->databaseMessage($exception->errorCode()));
+        } catch (InstallerDatabaseException $exception) {
+            $this->recordDatabaseFailure($exception->errorCode(), $this->databaseMessage($exception->errorCode()));
+        } catch (RuntimeException) {
+            $this->recordDatabaseFailure('DB_OPERATION_FAILED', 'عملیات دیتابیس با خطای کنترل‌شده متوقف شد.');
+        } finally {
+            $this->lock->release();
+        }
+        $this->redirect('/installer/');
+    }
+
+    private function databaseConfigFromRequest(): DatabaseConfig
+    {
+        return DatabaseConfig::fromArray([
+            'host' => $_POST['db_host'] ?? null,
+            'port' => $_POST['db_port'] ?? null,
+            'database' => $_POST['db_name'] ?? null,
+            'username' => $_POST['db_username'] ?? null,
+            'password' => $_POST['db_password'] ?? null,
+        ]);
+    }
+
+    private function recordDatabaseFailure(string $errorCode, string $message): void
+    {
+        $this->session->setDatabaseResult([
+            'status' => 'incompatible',
+            'can_proceed' => false,
+            'driver' => 'mysql',
+            'server_version' => '',
+            'server_type' => '',
+            'charset' => '',
+            'collation' => '',
+            'table_count' => 0,
+            'missing_permissions' => [],
+            'foreign_tables' => [],
+            'missing_structure' => [],
+            'history' => [],
+            'message' => $message,
+            'error_code' => $errorCode,
+        ]);
+        $this->session->flash('error', $message);
+    }
+
+    private function databaseMessage(string $errorCode): string
+    {
+        return match ($errorCode) {
+            'INVALID_DATABASE_HOST', 'INVALID_DATABASE_PORT', 'INVALID_DATABASE_DATABASE', 'INVALID_DATABASE_USERNAME', 'INVALID_DATABASE_PASSWORD' => 'مشخصات اتصال دیتابیس معتبر نیستند.',
+            'MYSQL_EXTENSION_MISSING' => 'افزونه اتصال MySQL روی PHP فعال نیست.',
+            'DB_CONNECTION_FAILED' => 'اتصال به دیتابیس برقرار نشد.',
+            'DB_INCOMPATIBLE' => 'نسخه، charset یا collation دیتابیس سازگار نیست.',
+            'DB_PRIVILEGES_INSUFFICIENT' => 'کاربر دیتابیس مجوزهای لازم را ندارد.',
+            'DB_FOREIGN_TABLES' => 'دیتابیس شامل جدول‌های نامرتبط است و برای نصب قابل استفاده نیست.',
+            'DB_SCHEMA_INCOMPATIBLE' => 'ساختار جدول‌های CMS با قرارداد مورد انتظار سازگار نیست.',
+            'SQL_VERSION_MISSING', 'SQL_FILENAME_INVALID', 'SQL_VERSION_DUPLICATE' => 'فهرست SQL نسخه‌دار معتبر نیست.',
+            'SQL_CHECKSUM_MISMATCH' => 'Checksum یکی از SQLهای قبلاً اجراشده تغییر کرده است.',
+            'SQL_LOCK_TIMEOUT' => 'عملیات دیگری روی همین دیتابیس در حال اجراست.',
+            'SQL_POSTCONDITION_FAILED', 'SQL_APPLIED_SCHEMA_MISMATCH' => 'ساختار دیتابیس پس از اجرای نسخه کامل نیست و نیازمند recovery است.',
+            'CMS_ALREADY_INSTALLED' => 'نصب قبلاً تکمیل شده و عملیات نصاب قفل است.',
+            default => 'عملیات دیتابیس با خطای کنترل‌شده متوقف شد.',
+        };
+    }
+
+    private function secureDatabaseTransport(): bool
+    {
+        if (($_SERVER['HTTPS'] ?? '') === 'on' || (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443) {
+            return true;
+        }
+        $host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+        $host = preg_replace('/:\d+\z/', '', $host) ?? $host;
+
+        return in_array($host, ['localhost', '127.0.0.1', '::1', '[::1]'], true);
+    }
+
     private function logout(): void
     {
         if (! $this->session->validCsrf($_POST['csrf'] ?? null)) {
@@ -168,12 +337,15 @@ final class InstallerApplication
         $error = $this->session->flash('error');
         $success = $this->session->flash('success');
         $results = $authenticated ? $this->session->diagnostics() : [];
+        $databaseForm = $authenticated ? $this->session->databaseForm() : [];
+        $databaseResult = $authenticated ? $this->session->databaseResult() : [];
+        $sqlVersions = $authenticated ? $this->sqlCatalog->manifest() : [];
         $title = $this->escape((string) ($this->config['name'] ?? 'Modular CMS').' Installer');
         $version = $this->escape((string) ($this->config['core_version'] ?? 'unknown'));
         $csrf = $this->escape($this->session->csrf());
 
         $body = $authenticated
-            ? $this->dashboard($state, $results, $csrf, $error, $success)
+            ? $this->dashboard($state, $results, $csrf, $error, $success, $databaseForm, $databaseResult, $sqlVersions)
             : $this->loginPage($csrf, $error, $success);
         $this->respondHtml(<<<HTML
 <!doctype html>
@@ -199,7 +371,10 @@ HTML);
     }
 
     /** @param list<array<string, mixed>> $results */
-    private function dashboard(array $state, array $results, string $csrf, mixed $error, mixed $success): string
+    /** @param array<string, mixed> $databaseForm */
+    /** @param array<string, mixed> $databaseResult */
+    /** @param list<array{version:int,filename:string,checksum:string}> $sqlVersions */
+    private function dashboard(array $state, array $results, string $csrf, mixed $error, mixed $success, array $databaseForm, array $databaseResult, array $sqlVersions): string
     {
         $status = $this->escape((string) ($state['status'] ?? 'not_started'));
         $items = '';
@@ -210,18 +385,20 @@ HTML);
                 .'<small>'.$this->escape((string) ($result['remediation'] ?? '')).'</small></article>';
         }
         $feedback = $this->feedback($error, $success);
+        $databaseSection = $this->databaseSection($csrf, $databaseForm, $databaseResult, $sqlVersions);
 
         return <<<HTML
 <section class="card">
     {$feedback}
     <div class="status-line"><span>وضعیت نصب</span><strong>{$status}</strong></div>
-    <p>در این مرحله فقط بررسی محیط اجرا می‌شود. اتصال دیتابیس، ساخت مالک و نصب واقعی هنوز فعال نیستند.</p>
+    <p>بررسی محیط و آماده‌سازی ساختار دیتابیس در این مرحله فعال است؛ ساخت مالک و نصب نهایی در فازهای بعدی انجام می‌شوند.</p>
     <form method="post" action="/installer/diagnostics">
         <input type="hidden" name="csrf" value="{$csrf}">
         <button class="primary" type="submit">اجرای بررسی محیط</button>
     </form>
     <div class="checks">{$items}</div>
 </section>
+{$databaseSection}
 <section class="future-grid">
     <div><span>مرحله ۲</span><strong>اتصال دیتابیس</strong><small>در فاز ۳.۲</small></div>
     <div><span>مرحله ۳</span><strong>تنظیمات سایت و مالک</strong><small>در فاز ۳.۳</small></div>
@@ -231,6 +408,96 @@ HTML);
     <input type="hidden" name="csrf" value="{$csrf}">
     <button type="submit">خروج امن</button>
 </form>
+HTML;
+    }
+
+    /** @param array<string, mixed> $form */
+    /** @param array<string, mixed> $result */
+    /** @param list<array{version:int,filename:string,checksum:string}> $versions */
+    private function databaseSection(string $csrf, array $form, array $result, array $versions): string
+    {
+        $host = $this->escape((string) ($form['host'] ?? '127.0.0.1'));
+        $port = $this->escape((string) ($form['port'] ?? '3306'));
+        $database = $this->escape((string) ($form['database'] ?? ''));
+        $username = $this->escape((string) ($form['username'] ?? ''));
+        $status = $this->escape((string) ($result['status'] ?? 'not_checked'));
+        $message = $this->escape((string) ($result['message'] ?? 'هنوز اتصال دیتابیس بررسی نشده است.'));
+        $metadata = '';
+        if ($result !== []) {
+            $metadata = '<div class="database-meta">'
+                .'<span>نسخه: '.$this->escape((string) ($result['server_version'] ?? 'نامشخص')).'</span>'
+                .'<span>نوع: '.$this->escape((string) ($result['server_type'] ?? 'نامشخص')).'</span>'
+                .'<span>Charset: '.$this->escape((string) ($result['charset'] ?? 'نامشخص')).'</span>'
+                .'<span>Collation: '.$this->escape((string) ($result['collation'] ?? 'نامشخص')).'</span>'
+                .'<span>تعداد جدول: '.$this->escape((string) ($result['table_count'] ?? '0')).'</span>'
+                .'</div>';
+            $missing = array_map(fn (mixed $item): string => $this->escape((string) $item), is_array($result['missing_permissions'] ?? null) ? $result['missing_permissions'] : []);
+            if ($missing !== []) {
+                $metadata .= '<small>مجوزهای مفقود: '.implode('، ', $missing).'</small>';
+            }
+            $foreign = array_map(fn (mixed $item): string => $this->escape((string) $item), is_array($result['foreign_tables'] ?? null) ? $result['foreign_tables'] : []);
+            if ($foreign !== []) {
+                $metadata .= '<small>جدول‌های نامرتبط: '.implode('، ', $foreign).'</small>';
+            }
+            $runVersions = is_array($result['versions'] ?? null) ? $result['versions'] : [];
+            if ($runVersions !== []) {
+                $metadata .= '<div class="checks">';
+                foreach ($runVersions as $runVersion) {
+                    if (! is_array($runVersion)) {
+                        continue;
+                    }
+                    $runStatus = (string) ($runVersion['status'] ?? '');
+                    $metadata .= '<div class="check check-'.($runStatus === 'applied' ? 'passed' : 'warning').'">نسخه '.$this->escape((string) ($runVersion['version'] ?? '')).' — '.$this->escape($runStatus).'</div>';
+                }
+                $metadata .= '</div>';
+            }
+        }
+        $versionItems = '';
+        foreach ($versions as $version) {
+            $versionItems .= '<li><strong>'.$this->escape((string) $version['version']).'</strong> — '.$this->escape($version['filename']).' <small>'.$this->escape(substr($version['checksum'], 0, 16)).'…</small></li>';
+        }
+        $runForm = '';
+        if (($result['can_proceed'] ?? false) === true && ($result['status'] ?? '') !== 'cms_initialized') {
+            $runForm = <<<HTML
+<form method="post" action="/installer/database/run" class="confirm-form">
+    <input type="hidden" name="csrf" value="{$csrf}">
+    <input type="hidden" name="db_host" value="{$host}">
+    <input type="hidden" name="db_port" value="{$port}">
+    <input type="hidden" name="db_name" value="{$database}">
+    <input type="hidden" name="db_username" value="{$username}">
+    <label for="run_db_password">رمز عبور برای اجرای SQL را دوباره وارد کنید</label>
+    <input id="run_db_password" name="db_password" type="password" autocomplete="new-password" required>
+    <label><input type="checkbox" name="confirm" value="1" required> اجرای SQLهای نسخه‌دار و ایجاد/تغییر ساختار لازم را تأیید می‌کنم.</label>
+    <button class="primary" type="submit">اجرای نسخه‌های SQL</button>
+</form>
+HTML;
+        }
+
+        return <<<HTML
+<section class="card database-card">
+    <h2>مرحله ۲ — اتصال دیتابیس و SQL نسخه‌دار</h2>
+    <p>رمز عبور فقط در همین درخواست استفاده می‌شود و در session، state، log یا URL ذخیره نمی‌شود. در محیط production اتصال نصاب فقط با HTTPS مجاز است.</p>
+    <form method="post" action="/installer/database/test">
+        <input type="hidden" name="csrf" value="{$csrf}">
+        <label for="db_host">Database Host</label>
+        <input id="db_host" name="db_host" value="{$host}" autocomplete="off" required>
+        <label for="db_port">Database Port</label>
+        <input id="db_port" name="db_port" value="{$port}" inputmode="numeric" required>
+        <label for="db_name">Database Name</label>
+        <input id="db_name" name="db_name" value="{$database}" autocomplete="off" required>
+        <label for="db_username">Database Username</label>
+        <input id="db_username" name="db_username" value="{$username}" autocomplete="username" required>
+        <label for="db_password">Database Password</label>
+        <input id="db_password" name="db_password" type="password" autocomplete="new-password" required>
+        <button class="primary" type="submit">آزمایش اتصال و Preflight</button>
+    </form>
+    <div class="status-line"><span>وضعیت دیتابیس</span><strong>{$status}</strong></div>
+    <p>{$message}</p>
+    {$metadata}
+    {$runForm}
+    <h3>SQLهای مورد اعتماد پروژه</h3>
+    <ul class="sql-list">{$versionItems}</ul>
+</section>
 HTML;
     }
 

@@ -1,8 +1,8 @@
-# معماری نصاب مستقل فاز ۳.۱
+# معماری نصاب مستقل فازهای ۳.۱ و ۳.۲
 
 ## هدف و مرز
 
-در فاز ۳.۱ یک Control Plane مستقل برای bootstrap نصاب و Diagnostics محیط اضافه شده است. این بخش عمداً به Laravel، `vendor/autoload.php`، Composer، Artisan، Node.js یا دیتابیس وابسته نیست. اتصال دیتابیس، اجرای SQL، ساخت owner و ثبت نصب در فازهای بعدی انجام می‌شوند.
+در فازهای ۳.۱ و ۳.۲ یک Control Plane مستقل برای bootstrap نصاب، Diagnostics محیط، اتصال PDO و اجرای SQL نسخه‌دار اضافه شده است. این بخش عمداً به Laravel، `vendor/autoload.php`، Composer، Artisan یا Node.js وابسته نیست. ساخت owner و ثبت نصب واقعی در فازهای بعدی انجام می‌شوند.
 
 ## مرز فایل‌ها
 
@@ -14,7 +14,9 @@ installer/
   src/
     Contracts/              # قراردادهای حداقلی Diagnostics
     Diagnostics/             # بررسی‌های محیط
+    Database/                # اتصال، preflight و قفل MySQL
     Http/                    # application و routeهای نصاب
+    Sql/                     # کاتالوگ، history و runner نسخه‌دار
     Security/                # token، session، rate limit و lock
     State/                   # state machine نصب
     Support/                 # مسیرها و ذخیره‌سازی اتمیک
@@ -32,6 +34,8 @@ storage/installer/           # خارج از public؛ runtime محلی و produc
 - `GET /installer/`: ورود یا داشبورد کنترل‌شده؛
 - `POST /installer/login`: بررسی Setup Token با CSRF و rate limit؛
 - `POST /installer/diagnostics`: اجرای اتمیک Diagnostics با lock؛
+- `POST /installer/database/test`: اتصال و preflight بدون اجرای SQL؛
+- `POST /installer/database/run`: اجرای تأییدشده SQL نسخه‌دار؛
 - `POST /installer/logout`: پایان نشست و حذف cookie.
 
 در این فاز state فقط وضعیت Diagnostics را ثبت می‌کند و هیچ مسیر موفقی برای اعلام نصب نهایی وجود ندارد. وضعیت‌ها شامل `not_started`، `diagnostics_running`، `diagnostics_failed` و `diagnostics_passed` هستند؛ وضعیت‌های مراحل بعد نیز به‌صورت محافظت‌شده در مدل state رزرو شده‌اند.
@@ -46,4 +50,4 @@ storage/installer/           # خارج از public؛ runtime محلی و produc
 
 ## اصل استقلال
 
-نصاب باید بتواند حتی در شرایطی که Laravel boot نمی‌شود، فقط وضعیت محیط و آمادگی مرحله بعد را نشان دهد. این استقلال به معنی مجاز بودن اجرای SQL یا تغییر دیتابیس در این فاز نیست؛ چنین عملیاتی تا فاز ۳.۲ عمداً غیرفعال هستند.
+نصاب باید بتواند حتی در شرایطی که Laravel boot نمی‌شود، وضعیت محیط و آمادگی دیتابیس را نشان دهد. اتصال و Runner در خود Control Plane انجام می‌شوند و پیش از هر تغییر، preflight و lock مستقل دارند.

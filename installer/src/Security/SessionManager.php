@@ -127,6 +127,41 @@ final class SessionManager
         return is_array($_SESSION['diagnostics'] ?? null) ? $_SESSION['diagnostics'] : [];
     }
 
+    /** @param array{host?:mixed,port?:mixed,database?:mixed,username?:mixed} $form */
+    public function setDatabaseSafeForm(array $form): void
+    {
+        $this->start();
+        $_SESSION['database_form'] = [
+            'host' => is_string($form['host'] ?? null) ? $form['host'] : '',
+            'port' => is_int($form['port'] ?? null) || is_string($form['port'] ?? null) ? (string) $form['port'] : '',
+            'database' => is_string($form['database'] ?? null) ? $form['database'] : '',
+            'username' => is_string($form['username'] ?? null) ? $form['username'] : '',
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public function databaseForm(): array
+    {
+        $this->start();
+
+        return is_array($_SESSION['database_form'] ?? null) ? $_SESSION['database_form'] : [];
+    }
+
+    /** @param array<string, mixed> $result */
+    public function setDatabaseResult(array $result): void
+    {
+        $this->start();
+        $_SESSION['database_result'] = $result;
+    }
+
+    /** @return array<string, mixed> */
+    public function databaseResult(): array
+    {
+        $this->start();
+
+        return is_array($_SESSION['database_result'] ?? null) ? $_SESSION['database_result'] : [];
+    }
+
     private function expireIfNeeded(): void
     {
         if (! isset($_SESSION['authenticated_at'], $_SESSION['last_activity'])) {

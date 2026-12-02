@@ -7,6 +7,7 @@ namespace Tests\Installer;
 use Installer\Diagnostics\DiagnosticResult;
 use Installer\Diagnostics\EnvironmentDiagnostics;
 use Installer\Security\InstallationLock;
+use Installer\Security\SessionManager;
 use Installer\Security\SetupTokenStore;
 use Installer\State\InstallationMarker;
 use Installer\State\InstallationState;
@@ -87,6 +88,36 @@ class InstallerStandaloneTest extends TestCase
         $this->assertSame('installed', $state->current()['status']);
         $this->expectException(RuntimeException::class);
         $state->beginDiagnostics();
+    }
+
+    public function test_database_form_never_persists_password_in_session(): void
+    {
+        $root = $this->temporaryRoot();
+        mkdir($root.'/storage', 0750, true);
+        $paths = new Paths($root);
+        $secret = 'database-secret-'.bin2hex(random_bytes(8));
+        $manager = new SessionManager($paths, 900);
+        try {
+            $manager->setDatabaseSafeForm([
+                'host' => '127.0.0.1',
+                'port' => 3306,
+                'database' => 'modular_cms_test',
+                'username' => 'modular',
+                'password' => $secret,
+            ]);
+            $this->assertArrayNotHasKey('password', $manager->databaseForm());
+            session_write_close();
+            $sessionFiles = glob($paths->sessionsDirectory().DIRECTORY_SEPARATOR.'sess_*') ?: [];
+            $this->assertNotEmpty($sessionFiles);
+            foreach ($sessionFiles as $sessionFile) {
+                $this->assertStringNotContainsString($secret, (string) file_get_contents($sessionFile));
+            }
+        } finally {
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                session_write_close();
+            }
+            $this->removeDirectory($root);
+        }
     }
 
     public function test_private_path_guard_and_public_exposure_reject_symlinks(): void

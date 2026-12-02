@@ -1,6 +1,6 @@
 # نیازمندی‌های Installer و Updater آینده
 
-این سند قرارداد کلی Installer/Updater و وضعیت اجرای آن‌ها را نگه می‌دارد. در فاز ۳.۱ فقط bootstrap مستقل و Diagnostics محیط پیاده‌سازی شده است؛ اتصال دیتابیس، اجرای SQL، owner، updater و recovery هنوز ساخته نشده‌اند.
+این سند قرارداد کلی Installer/Updater و وضعیت اجرای آن‌ها را نگه می‌دارد. در فاز ۳.۲ اتصال مستقل MySQL، preflight، history و SQL Runner اضافه شده‌اند؛ owner، نصب واقعی، updater و recovery کامل هنوز ساخته نشده‌اند.
 
 ## وضعیت فاز ۳.۱
 
@@ -10,7 +10,7 @@
 - state و session خارج از public با ذخیره‌سازی اتمیک؛
 - بررسی نسخه PHP، extensionها، رمزنگاری، filesystem، document root، public exposure، limits و shared-host compatibility؛
 - اجرای Diagnostics در مرورگر و ثبت خلاصه نتیجه؛
-- اتصال دیتابیس به‌صورت عمدی `skipped` است و هیچ SQL یا Migration از مسیر نصاب اجرا نمی‌شود.
+- اتصال دیتابیس و اجرای SQL نسخه‌دار مستقل فعال است؛ ساخت owner، marker نصب واقعی و نصب نهایی همچنان خارج از این فاز هستند.
 
 ## محیط پایه
 
@@ -21,7 +21,7 @@
 
 ## Schema و ارتقا
 
-نصاب آینده باید SQLهای 0001 تا 0005 را با checksum و تاریخچه اجرای مستقل و یک‌بار برای هر نسخه اجرا کند. `0004` و `0005` از `ALTER TABLE ... ADD COLUMN` استاندارد استفاده می‌کنند، چون MySQL 8.4 شکل `ADD COLUMN IF NOT EXISTS` مورد استفاده قبلی را نمی‌پذیرد؛ runner باید در مسیر ارتقا وجود ستون را preflight کند و نسخه ثبت‌شده را دوباره اجرا نکند. SQL نسخه 0001 و نسخه‌های قبلی بدون بررسی تغییر نمی‌کنند؛ افزوده‌های رجیستری ماژول در `0005_module_registry_contract.sql` آمده‌اند. Migrationهای Laravel و SQL باید روی MySQL خالی و دیتابیس دارای داده موجود مقایسه شوند و داده‌های Revision، محتوا، Settings، رسانه و قالب حذف نشوند.
+نصاب باید SQLهای 0001 تا 0005 را با checksum و تاریخچه اجرای مستقل و یک‌بار برای هر نسخه اجرا کند. `0004` و `0005` از `ALTER TABLE ... ADD COLUMN` استاندارد استفاده می‌کنند؛ runner در مسیر recovery وجود ستون را preflight می‌کند. SQL نسخه 0001 و نسخه‌های قبلی بدون بررسی تغییر نمی‌کنند. جزئیات در `docs/SQL_RUNNER.md` و `docs/DATABASE_VERSIONING.md` آمده است.
 
 ## مرز فایل و secret
 
