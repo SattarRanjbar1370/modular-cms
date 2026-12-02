@@ -12,6 +12,8 @@
 
 ## بسته انتشار
 
+قراردادهای فاز ۴.۱ در `docs/UPDATER_ARCHITECTURE.md` و `docs/RELEASE_MANIFEST.md` ثبت شده‌اند. منبع واحد نسخه‌های نصب‌شده `config/version.php` است و نباید با تنظیمات محیط یا داده دریافتی از GitHub جایگزین شود.
+
 هر بسته شامل این اجزاست:
 
 ```text
@@ -35,6 +37,8 @@ Manifest شامل version، minimum_php، minimum_cms، file allowlist، databas
 7. رد نسخه downgrade مگر با فرمان recovery صریح.
 
 NaCl/libsodium در صورت وجود ترجیح داده می‌شود. روی هاست فاقد extension لازم، installer باید وضعیت `unsupported` بدهد و ادعای اعتبارسنجی امضا نکند؛ fallback ناامن مجاز نیست.
+
+در فاز ۴.۱ فقط discovery و اعتبارسنجی metadata انجام می‌شود. Provider به HTTPS و دامنه‌های allowlist شده محدود است، پاسخ‌ها cache می‌شوند و قطع اینترنت نباید عملکرد سایت را مختل کند. دانلود، استخراج، اجرای کد، backup و apply در این فاز فعال نیستند.
 
 ## ترتیب update
 

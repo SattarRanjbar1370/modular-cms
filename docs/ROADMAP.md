@@ -95,7 +95,19 @@
 
 ## فاز ۴ — آپدیتر و بازیابی
 
-manifest/signature/checksum، lock، backup، migration runner و rollback.
+### فاز ۴.۱ — معماری Updater و مدیریت نسخه‌ها
+
+وضعیت: در حال اجرا؛ فقط قراردادها و کشف امن نسخه.
+
+- منبع واحد نسخه‌های هسته، schema، نصاب، Updater، ماژول و قالب؛
+- Semantic Versioning و جلوگیری از downgrade؛
+- Release Manifest نسخه‌دار با checksum، signature metadata، مسیرهای محافظت‌شده و تغییرات دیتابیس؛
+- GitHub Release Provider با allowlist، timeout، cache و رفتار آفلاین؛
+- State Machine و قرارداد Audit بدون دانلود، اجرا یا جایگزینی بسته.
+
+### فاز ۴.۲ — اجرای امن به‌روزرسانی
+
+قفل عملیات، دریافت و اعتبارسنجی کامل بسته، signature verification، staging، backup، migration runner، health check، rollback و recovery. شروع این مرحله فقط با تأیید کاربر مجاز است.
 
 ## فاز ۵ — پنل مدیریت
 

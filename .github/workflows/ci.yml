@@ -41,6 +41,16 @@ jobs:
       - name: Composer security audit
         run: composer audit --locked --no-interaction
 
+      - name: Check PHP syntax
+        run: find app config database installer routes tests updater -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Check repository for common secrets
+        run: |
+          if git grep -n -I -E '(AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|sk-[A-Za-z0-9]{20,})' -- ':!docs/SECURITY.md'; then
+            echo 'Potential secret found in tracked files.'
+            exit 1
+          fi
+
       - name: Prepare test environment
         run: |
           cp .env.example .env
@@ -101,6 +111,16 @@ jobs:
 
       - name: Composer security audit
         run: composer audit --locked --no-interaction
+
+      - name: Check PHP syntax
+        run: find app config database installer routes tests updater -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Check repository for common secrets
+        run: |
+          if git grep -n -I -E '(AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|sk-[A-Za-z0-9]{20,})' -- ':!docs/SECURITY.md'; then
+            echo 'Potential secret found in tracked files.'
+            exit 1
+          fi
 
       - name: Run MySQL test suite
         env:

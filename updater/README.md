@@ -1,3 +1,8 @@
-# Updater boundary
+# مستقل Updater
 
-The independent updater will stage and validate signed release packages, acquire an operation lock, create a backup, apply code and database changes atomically where possible, and record a recoverable result.
+این پوشه قراردادها و اجزای مستقل موردنیاز برای کشف نسخه و اعتبارسنجی بسته انتشار را نگه‌داری می‌کند.
+
+- `bootstrap.php` بدون Laravel و `vendor/`، autoloader مستقل را فعال می‌کند؛
+- این فاز فقط اطلاعات Release را بررسی می‌کند و هیچ بسته‌ای را دانلود، استخراج، اجرا یا جایگزین نمی‌کند؛
+- مسیر Cache باید خارج از document root تنظیم شود؛
+- اجرای واقعی update، backup، migration و rollback به فازهای بعدی موکول است.

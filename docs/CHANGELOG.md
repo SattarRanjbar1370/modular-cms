@@ -1,5 +1,25 @@
 # تغییرات
 
+## Unreleased — Phase 4.1 Updater Architecture — 2026-12-02
+
+### Added
+
+- منبع واحد نسخه در `config/version.php` برای هسته، schema، نصاب، Updater، ماژول و قالب؛
+- قرارداد مستقل `updater/` برای SemVer، Release Manifest، GitHub Provider، Cache، Audit و State Machine؛
+- کشف نسخه با stable/prerelease، سازگاری PHP/schema/database و جلوگیری از downgrade؛
+- allowlist دامنه و transport مستقل بدون وابستگی به Laravel، Composer، Artisan یا Node.js در زمان اجرا.
+
+### Security
+
+- رد Manifest ناقص، مسیرهای traversal، checksum نامعتبر و signature metadata ناقص؛
+- محدودسازی درخواست‌های GitHub به HTTPS و hostهای مجاز، بدون redirect و بدون اجرای payload؛
+- Cache اتمیک خارج از document root و عدم ثبت اطلاعات حساس در Audit؛
+- تعریف trust/key rotation و اجرای واقعی signature، backup و apply برای فازهای بعد.
+
+### Tests
+
+- تست SemVer، canonical catalog، Manifest، prerelease، Provider، cache، offline failure، downgrade و state transition با پاسخ‌های شبیه‌سازی‌شده.
+
 ## Unreleased — Phase 3.4 Installer Final Acceptance — 2026-12-02
 
 ### Security and Validation
