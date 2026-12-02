@@ -81,13 +81,13 @@ Password reset از broker Laravel استفاده می‌کند، اما notific
 - Diagnostics با lock اتمیک اجرا می‌شود و هم‌زمانی عملیات را رد می‌کند؛
 - پاسخ‌های نصاب headerهای امنیتی و escape خروجی دارند؛
 - در نبود جداسازی public/private یا وجود فایل PHP داخلی در مسیر عمومی، بررسی بحرانی شکست می‌خورد؛
-- فاز ۳.۱ هیچ اتصال دیتابیس، SQL، migration، owner یا `APP_KEY` را اجرا یا تغییر نمی‌دهد.
+- فاز ۳.۱ فقط Diagnostics و نشست نصاب را فراهم می‌کند؛ اتصال و SQL در ۳.۲ و provisioning مالک/APP_KEY در ۳.۳ در Control Plane مستقل انجام می‌شوند.
 
 ## سخت‌سازی فاز ۳.۱.۱
 
 - logout فقط با POST و CSRF معتبر اجرا می‌شود و درخواست نامعتبر نشست احراز‌شده را destroy نمی‌کند؛
 - session expiration، session fixation و rate limit تلاش‌های ناموفق با تست مستقل HTTP پوشش داده شده‌اند؛
 - نصب واقعی با marker مستقل و خارج از public تشخیص داده می‌شود؛ مقدار قابل ویرایش `state.json` به‌تنهایی نمی‌تواند نصاب آزمایشی را قفل کند؛
-- پس از فعال شدن marker، Setup Token قدیمی و routeهای عملیاتی نصاب رد می‌شوند؛ فعال‌سازی marker تا فاز ۳.۳ انجام نمی‌شود؛
+- پس از فعال شدن marker، Setup Token قدیمی و routeهای عملیاتی نصاب رد می‌شوند؛ marker فقط پس از تکمیل موفق نصب فاز ۳.۳ فعال می‌شود؛
 - Path Guard، token، lock و session مسیرهای symlink را رد می‌کنند و Diagnostics symlinkهای مسیر عمومی حساس را failure گزارش می‌دهد؛
 - تست‌ها نبود vendor، نبود `.env`، نبود اتصال دیتابیس و ذخیره نشدن token خام را بررسی می‌کنند.

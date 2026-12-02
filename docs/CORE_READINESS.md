@@ -12,7 +12,7 @@
 
 ## باقی‌مانده برای فازهای بعد
 
-- اتصال دیتابیس، schema runner و ایجاد owner در فازهای بعد؛ bootstrap مستقل و diagnostics پایه در فاز ۳.۱ آماده شده‌اند؛
+- اتصال دیتابیس، schema runner و ایجاد نخستین owner در Control Plane مستقل فازهای ۳.۲ و ۳.۳ آماده شده‌اند؛
 - Updater با manifest/signature/checksum، lock، backup و recovery؛
 - implementation رسانه، نظرات، پیام‌ها، قالب و آمار؛
 - OpenAPI کامل و تولیدشده از routeهای نهایی؛

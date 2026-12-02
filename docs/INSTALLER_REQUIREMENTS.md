@@ -10,7 +10,7 @@
 - state و session خارج از public با ذخیره‌سازی اتمیک؛
 - بررسی نسخه PHP، extensionها، رمزنگاری، filesystem، document root، public exposure، limits و shared-host compatibility؛
 - اجرای Diagnostics در مرورگر و ثبت خلاصه نتیجه؛
-- اتصال دیتابیس و اجرای SQL نسخه‌دار مستقل فعال است؛ ساخت owner، marker نصب واقعی و نصب نهایی همچنان خارج از این فاز هستند.
+- اتصال دیتابیس، اجرای SQL نسخه‌دار و flow تکمیل نصب مستقل فعال است؛ Updater و استقرار واقعی خارج از این فاز هستند.
 
 ## محیط پایه
 

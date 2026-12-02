@@ -72,4 +72,41 @@ final class InstallationState
 
         return $state;
     }
+
+    public function markDatabasePending(): array
+    {
+        return $this->writeStatus('database_pending');
+    }
+
+    public function beginInstallation(): array
+    {
+        return $this->writeStatus('installation_in_progress');
+    }
+
+    public function recordFailure(string $errorCode): array
+    {
+        return $this->writeStatus('failed', ['installation_error' => $errorCode]);
+    }
+
+    public function recordInstalled(): array
+    {
+        return $this->writeStatus('installed', ['installation_error' => null]);
+    }
+
+    /** @param array<string, mixed> $extra */
+    private function writeStatus(string $status, array $extra = []): array
+    {
+        if (! in_array($status, self::STATUSES, true)) {
+            throw new RuntimeException('The installer state transition is invalid.');
+        }
+        $state = $this->current();
+        $state['status'] = $status;
+        $state['updated_at'] = gmdate(DATE_ATOM);
+        foreach ($extra as $key => $value) {
+            $state[$key] = $value;
+        }
+        $this->store->write($state);
+
+        return $state;
+    }
 }

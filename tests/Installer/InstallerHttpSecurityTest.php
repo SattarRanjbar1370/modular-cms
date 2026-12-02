@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Installer;
 
+use Installer\Database\DatabaseConfig;
+use Installer\Database\PdoConnectionFactory;
 use Installer\Security\SetupTokenStore;
 use Installer\State\InstallationMarker;
 use Installer\Support\JsonFileStore;
 use Installer\Support\Paths;
+use PDO;
 use PHPUnit\Framework\TestCase;
 
 final class InstallerHttpSecurityTest extends TestCase
@@ -161,6 +164,63 @@ final class InstallerHttpSecurityTest extends TestCase
         }
     }
 
+    public function test_http_completion_creates_owner_locks_installer_and_expires_setup_token(): void
+    {
+        $root = $this->temporaryRoot();
+        $token = 'http-complete-token-'.bin2hex(random_bytes(8));
+        $paths = new Paths($root);
+        (new SetupTokenStore($paths))->writeHash(password_hash($token, PASSWORD_DEFAULT));
+        $pdo = $this->test_database();
+        $this->resetDedicatedDatabase($pdo);
+
+        try {
+            $initial = $this->httpRequest($root, 'GET', '/installer/');
+            $login = $this->httpRequest($root, 'POST', '/installer/login', ['csrf' => $initial['session']['csrf'], 'setup_token' => $token], $initial['session_id']);
+            $diagnostics = $this->httpRequest($root, 'POST', '/installer/diagnostics', ['csrf' => $login['session']['csrf']], $login['session_id']);
+            $database = [
+                'db_host' => getenv('INSTALLER_DB_HOST') ?: '127.0.0.1',
+                'db_port' => getenv('INSTALLER_DB_PORT') ?: '3306',
+                'db_name' => getenv('INSTALLER_DB_DATABASE') ?: 'modular_cms_installer_test',
+                'db_username' => getenv('INSTALLER_DB_USERNAME') ?: 'modular',
+                'db_password' => getenv('INSTALLER_DB_PASSWORD') ?: 'modular_password',
+            ];
+            $tested = $this->httpRequest($root, 'POST', '/installer/database/test', ['csrf' => $diagnostics['session']['csrf'], ...$database], $diagnostics['session_id']);
+            $this->assertSame('empty', $tested['session']['database_result']['status'] ?? null);
+            $run = $this->httpRequest($root, 'POST', '/installer/database/run', ['csrf' => $tested['session']['csrf'], 'confirm' => '1', ...$database], $tested['session_id']);
+            $this->assertSame('cms_initialized', $run['session']['database_result']['status'] ?? null, json_encode($run['session']['database_result'] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            $complete = $this->httpRequest($root, 'POST', '/installer/complete', [
+                'csrf' => $run['session']['csrf'],
+                'confirm' => '1',
+                ...$database,
+                'site_name' => 'HTTP Example CMS',
+                'site_url' => 'http://127.0.0.1:8000',
+                'locale' => 'fa',
+                'timezone' => 'Asia/Tehran',
+                'owner_name' => 'HTTP Owner',
+                'owner_email' => 'http-owner@example.test',
+                'owner_password' => 'A-secure-http-owner-password-123',
+                'owner_password_confirmation' => 'A-secure-http-owner-password-123',
+            ], $run['session_id']);
+
+            $this->assertSame(200, $complete['status']);
+            $this->assertStringContainsString('نصب Modular CMS کامل شد', $complete['body']);
+            $this->assertFalse($complete['session']['authenticated'] ?? false);
+            $this->assertTrue((new InstallationMarker($paths))->isInstalled());
+            $this->assertFalse((new SetupTokenStore($paths))->verify($token));
+            $this->assertSame(1, (int) $pdo->query('SELECT COUNT(*) FROM `site_owners`')->fetchColumn());
+            $this->assertSame(1, (int) $pdo->query('SELECT COUNT(*) FROM `users`')->fetchColumn());
+            $this->assertStringNotContainsString($token, (string) file_get_contents($paths->environmentFile()));
+            $this->assertTokenAbsentFromFiles($root, $token);
+            $locked = $this->httpRequest($root, 'GET', '/installer/');
+            $this->assertSame(410, $locked['status']);
+            $oldLogin = $this->httpRequest($root, 'POST', '/installer/login', ['csrf' => $initial['session']['csrf'], 'setup_token' => $token], $login['session_id']);
+            $this->assertSame(410, $oldLogin['status']);
+        } finally {
+            $this->resetDedicatedDatabase($pdo);
+            $this->removeDirectory($root);
+        }
+    }
+
     /** @param array<string, string> $post */
     /** @return array{status:int,session_id:string,session:array<string,mixed>,body:string} */
     private function httpRequest(string $root, string $method, string $uri, array $post = [], ?string $sessionId = null, bool $expire = false, string $ip = '127.0.0.30'): array
@@ -206,6 +266,28 @@ final class InstallerHttpSecurityTest extends TestCase
                 $this->assertStringNotContainsString($token, (string) file_get_contents($file->getPathname()), $file->getPathname());
             }
         }
+    }
+
+    private function test_database(): PDO
+    {
+        $config = DatabaseConfig::fromArray([
+            'host' => getenv('INSTALLER_DB_HOST') ?: '127.0.0.1',
+            'port' => getenv('INSTALLER_DB_PORT') ?: '3306',
+            'database' => getenv('INSTALLER_DB_DATABASE') ?: 'modular_cms_installer_test',
+            'username' => getenv('INSTALLER_DB_USERNAME') ?: 'modular',
+            'password' => getenv('INSTALLER_DB_PASSWORD') ?: 'modular_password',
+        ]);
+
+        return (new PdoConnectionFactory)->connect($config);
+    }
+
+    private function resetDedicatedDatabase(PDO $pdo): void
+    {
+        $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
+        foreach ($pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN) as $table) {
+            $pdo->exec('DROP TABLE IF EXISTS `'.str_replace('`', '``', (string) $table).'`');
+        }
+        $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
     }
 
     private function temporaryRoot(): string

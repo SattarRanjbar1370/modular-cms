@@ -8,6 +8,8 @@ use Installer\Database\PdoConnectionFactory;
 use Installer\Diagnostics\DiagnosticsGate;
 use Installer\Diagnostics\EnvironmentDiagnostics;
 use Installer\Http\InstallerApplication;
+use Installer\Installation\EnvironmentFileWriter;
+use Installer\Installation\InstallationProvisioner;
 use Installer\Security\AttemptLimiter;
 use Installer\Security\InstallationLock;
 use Installer\Security\SessionManager;
@@ -15,6 +17,7 @@ use Installer\Security\SetupTokenStore;
 use Installer\Sql\SqlHistoryStore;
 use Installer\Sql\SqlRunner;
 use Installer\Sql\SqlVersionCatalog;
+use Installer\State\InstallationJournal;
 use Installer\State\InstallationMarker;
 use Installer\State\InstallationState;
 use Installer\Support\Paths;
@@ -34,16 +37,21 @@ spl_autoload_register(static function (string $class): void {
 
 $config = require __DIR__.'/config.php';
 $paths = new Paths(defined('INSTALLER_PROJECT_ROOT') ? (string) constant('INSTALLER_PROJECT_ROOT') : dirname(__DIR__));
+$sourcePaths = new Paths(dirname(__DIR__));
 $marker = new InstallationMarker($paths);
-$catalog = new SqlVersionCatalog($paths);
+$catalog = new SqlVersionCatalog($sourcePaths);
 $diagnostics = new EnvironmentDiagnostics($paths, $config);
 $diagnosticsGate = new DiagnosticsGate($diagnostics);
+$state = new InstallationState($paths, $marker);
+$tokens = new SetupTokenStore($paths);
+$databasePreflight = new DatabasePreflight;
+$sqlRunner = new SqlRunner($catalog, $databasePreflight, new SqlHistoryStore, new DatabaseLock, $marker, $diagnosticsGate);
 
 return new InstallerApplication(
     $config,
     $paths,
-    new SetupTokenStore($paths),
-    new InstallationState($paths, $marker),
+    $tokens,
+    $state,
     new SessionManager($paths, (int) $config['session_ttl']),
     new AttemptLimiter($paths, (int) $config['login_window'], (int) $config['login_attempts']),
     new InstallationLock($paths),
@@ -51,7 +59,8 @@ return new InstallerApplication(
     $diagnosticsGate,
     $marker,
     new PdoConnectionFactory,
-    new DatabasePreflight,
+    $databasePreflight,
     $catalog,
-    new SqlRunner($catalog, new DatabasePreflight, new SqlHistoryStore, new DatabaseLock, $marker, $diagnosticsGate),
+    $sqlRunner,
+    new InstallationProvisioner($paths, $marker, new InstallationJournal($paths), new EnvironmentFileWriter($paths), $state, $tokens, $databasePreflight, $sqlRunner, (string) $config['core_version'], $sourcePaths->projectRoot()),
 );

@@ -12,6 +12,10 @@ use Installer\Database\PdoConnectionFactory;
 use Installer\Diagnostics\DiagnosticResult;
 use Installer\Diagnostics\DiagnosticsGate;
 use Installer\Diagnostics\EnvironmentDiagnostics;
+use Installer\Installation\InstallationException;
+use Installer\Installation\InstallationInput;
+use Installer\Installation\InstallationProvisioner;
+use Installer\Installation\InstallationResult;
 use Installer\Security\AttemptLimiter;
 use Installer\Security\InstallationLock;
 use Installer\Security\SessionManager;
@@ -42,6 +46,7 @@ final class InstallerApplication
         private readonly DatabasePreflight $databasePreflight,
         private readonly SqlVersionCatalog $sqlCatalog,
         private readonly SqlRunner $sqlRunner,
+        private readonly InstallationProvisioner $installation,
     ) {}
 
     public function handle(): void
@@ -89,6 +94,11 @@ final class InstallerApplication
             }
             if ($method === 'POST' && $path === '/installer/database/run') {
                 $this->runDatabase();
+
+                return;
+            }
+            if ($method === 'POST' && $path === '/installer/complete') {
+                $this->completeInstallation();
 
                 return;
             }
@@ -243,6 +253,7 @@ final class InstallerApplication
                 'error_code' => null,
             ], $run->toArray());
             $this->session->setDatabaseResult($result);
+            $this->state->markDatabasePending();
             $this->session->flash('success', $result['message']);
         } catch (SqlRunnerException $exception) {
             $this->recordDatabaseFailure($exception->errorCode(), $this->databaseMessage($exception->errorCode()));
@@ -250,6 +261,54 @@ final class InstallerApplication
             $this->recordDatabaseFailure($exception->errorCode(), $this->databaseMessage($exception->errorCode()));
         } catch (RuntimeException) {
             $this->recordDatabaseFailure('DB_OPERATION_FAILED', 'عملیات دیتابیس با خطای کنترل‌شده متوقف شد.');
+        } finally {
+            $this->lock->release();
+        }
+        $this->redirect('/installer/');
+    }
+
+    private function completeInstallation(): void
+    {
+        if (! $this->session->authenticated()) {
+            $this->redirect('/installer/');
+        }
+        if (! $this->session->validCsrf($_POST['csrf'] ?? null)) {
+            $this->respond('درخواست امنیتی معتبر نیست.', 400);
+
+            return;
+        }
+        if ((string) ($_POST['confirm'] ?? '') !== '1') {
+            $this->respond('تأیید صریح تکمیل نصب الزامی است.', 400);
+
+            return;
+        }
+        if (! $this->secureDatabaseTransport()) {
+            $this->recordInstallationFailure('INSECURE_TRANSPORT');
+            $this->redirect('/installer/');
+        }
+        if (! $this->lock->acquire()) {
+            $this->session->flash('error', 'یک عملیات دیگر در حال اجراست.');
+            $this->redirect('/installer/');
+        }
+        try {
+            $this->requireDiagnosticsReady();
+            $database = $this->databaseConfigFromRequest();
+            $input = InstallationInput::fromArray($_POST);
+            $this->session->setDatabaseSafeForm($database->safeArray());
+            $pdo = $this->databaseFactory->connect($database);
+            $result = $this->installation->complete($pdo, $database, $input);
+            $this->session->logout();
+            $this->installationSuccess($result);
+
+            return;
+        } catch (InstallationException $exception) {
+            $this->recordInstallationFailure($exception->errorCode());
+        } catch (SqlRunnerException $exception) {
+            $this->recordInstallationFailure($exception->errorCode());
+        } catch (InstallerDatabaseException $exception) {
+            $this->recordInstallationFailure($exception->errorCode());
+        } catch (RuntimeException) {
+            $this->recordInstallationFailure('INSTALLATION_FAILED');
         } finally {
             $this->lock->release();
         }
@@ -270,7 +329,8 @@ final class InstallerApplication
     private function requireDiagnosticsReady(): void
     {
         $state = $this->state->current();
-        if (($state['status'] ?? null) !== 'diagnostics_passed') {
+        if (! in_array(($state['status'] ?? null), ['diagnostics_passed', 'database_pending', 'installation_in_progress', 'failed'], true)
+            || (int) ($state['diagnostics']['failed_required'] ?? 1) > 0) {
             throw new DatabasePreflightException('DIAGNOSTICS_REQUIRED', 'Environment diagnostics must pass before database operations.');
         }
         $results = $this->diagnosticsGate->run();
@@ -300,6 +360,26 @@ final class InstallerApplication
             'error_code' => $errorCode,
         ]);
         $this->session->flash('error', $message);
+    }
+
+    private function recordInstallationFailure(string $errorCode): void
+    {
+        $this->state->recordFailure($errorCode);
+        $this->session->flash('error', $this->installationMessage($errorCode));
+    }
+
+    private function installationMessage(string $errorCode): string
+    {
+        return match ($errorCode) {
+            'INSTALLATION_OWNER_PASSWORD', 'INSTALLATION_OWNER_PASSWORD_CONFIRMATION' => 'رمز عبور مالک معتبر نیست یا با تکرار آن یکسان نیست.',
+            'INSTALLATION_SITE_URL', 'INSTALLATION_SITE_URL_HTTPS' => 'آدرس اصلی سایت معتبر نیست؛ در محیط production استفاده از HTTPS الزامی است.',
+            'INSTALLATION_ENV_EXISTS' => 'فایل تنظیمات موجود است و نصاب آن را بازنویسی نمی‌کند.',
+            'INSTALLATION_ENV_WRITE_FAILED', 'INSTALLATION_ENV_VERIFY_FAILED', 'INSTALLATION_ENV_INVALID' => 'نوشتن یا بررسی فایل تنظیمات با خطای کنترل‌شده متوقف شد.',
+            'INSTALLATION_OWNERSHIP_AMBIGUOUS' => 'وضعیت مالکیت دیتابیس روشن نیست؛ برای جلوگیری از تصاحب نصب قبلی عملیات متوقف شد.',
+            'INSTALLATION_RECOVERY_REQUIRED', 'INSTALLATION_SCHEMA_NOT_READY' => 'وضعیت نصب برای ادامه امن آماده نیست و نیازمند بررسی recovery است.',
+            'CMS_ALREADY_INSTALLED' => 'نصب قبلاً تکمیل شده و نصاب قفل است.',
+            default => 'تکمیل نصب با خطای کنترل‌شده متوقف شد.',
+        };
     }
 
     private function databaseMessage(string $errorCode): string
@@ -344,6 +424,13 @@ final class InstallerApplication
         }
         $this->session->logout();
         $this->redirect('/installer/');
+    }
+
+    private function installationSuccess(InstallationResult $result): void
+    {
+        http_response_code(200);
+        $email = $this->escape($result->ownerEmail);
+        $this->respondHtml('<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Modular CMS — نصب کامل شد</title></head><body><main><h1>نصب Modular CMS کامل شد</h1><p>مالک اولیه با موفقیت ایجاد شد: <strong>'.$email.'</strong></p><p>برای ورود به هسته CMS از مسیر <code>/auth/login</code> استفاده کنید.</p></main></body></html>');
     }
 
     private function installedPage(): void
@@ -408,6 +495,7 @@ HTML);
         }
         $feedback = $this->feedback($error, $success);
         $databaseSection = $this->databaseSection($csrf, $databaseForm, $databaseResult, $sqlVersions);
+        $installationSection = $this->installationSection($csrf, $state, $databaseForm, $databaseResult);
 
         return <<<HTML
 <section class="card">
@@ -421,6 +509,7 @@ HTML);
     <div class="checks">{$items}</div>
 </section>
 {$databaseSection}
+{$installationSection}
 <section class="future-grid">
     <div><span>مرحله ۲</span><strong>اتصال دیتابیس</strong><small>در فاز ۳.۲</small></div>
     <div><span>مرحله ۳</span><strong>تنظیمات سایت و مالک</strong><small>در فاز ۳.۳</small></div>
@@ -519,6 +608,54 @@ HTML;
     {$runForm}
     <h3>SQLهای مورد اعتماد پروژه</h3>
     <ul class="sql-list">{$versionItems}</ul>
+</section>
+HTML;
+    }
+
+    /** @param array<string, mixed> $state */
+    /** @param array<string, mixed> $form */
+    /** @param array<string, mixed> $result */
+    private function installationSection(string $csrf, array $state, array $form, array $result): string
+    {
+        if (($result['status'] ?? '') !== 'cms_initialized' && ! in_array(($state['status'] ?? ''), ['database_pending', 'installation_in_progress', 'failed'], true)) {
+            return '';
+        }
+        $host = $this->escape((string) ($form['host'] ?? '127.0.0.1'));
+        $port = $this->escape((string) ($form['port'] ?? '3306'));
+        $database = $this->escape((string) ($form['database'] ?? ''));
+        $username = $this->escape((string) ($form['username'] ?? ''));
+
+        return <<<HTML
+<section class="card installation-card">
+    <h2>مرحله ۳ — تنظیمات سایت و مالک اولیه</h2>
+    <p>این مرحله فایل تنظیمات production، مالک اولیه و داده‌های پایه CMS را ایجاد می‌کند. رمز دیتابیس و رمز مالک فقط در همین درخواست استفاده می‌شوند.</p>
+    <form method="post" action="/installer/complete">
+        <input type="hidden" name="csrf" value="{$csrf}">
+        <input type="hidden" name="db_host" value="{$host}">
+        <input type="hidden" name="db_port" value="{$port}">
+        <input type="hidden" name="db_name" value="{$database}">
+        <input type="hidden" name="db_username" value="{$username}">
+        <label for="install_db_password">رمز دیتابیس</label>
+        <input id="install_db_password" name="db_password" type="password" autocomplete="new-password" required>
+        <label for="site_name">نام سایت</label>
+        <input id="site_name" name="site_name" maxlength="255" required>
+        <label for="site_url">آدرس اصلی سایت</label>
+        <input id="site_url" name="site_url" type="url" placeholder="https://example.com" required>
+        <label for="locale">زبان پیش‌فرض</label>
+        <input id="locale" name="locale" value="fa" maxlength="20" required>
+        <label for="timezone">منطقه زمانی</label>
+        <input id="timezone" name="timezone" value="Asia/Tehran" required>
+        <label for="owner_name">نام مالک</label>
+        <input id="owner_name" name="owner_name" maxlength="255" required>
+        <label for="owner_email">ایمیل مالک</label>
+        <input id="owner_email" name="owner_email" type="email" maxlength="255" autocomplete="email" required>
+        <label for="owner_password">رمز عبور مالک</label>
+        <input id="owner_password" name="owner_password" type="password" minlength="12" autocomplete="new-password" required>
+        <label for="owner_password_confirmation">تکرار رمز عبور مالک</label>
+        <input id="owner_password_confirmation" name="owner_password_confirmation" type="password" minlength="12" autocomplete="new-password" required>
+        <label><input type="checkbox" name="confirm" value="1" required> ایجاد تنظیمات production، مالک اولیه و تکمیل نصب را تأیید می‌کنم.</label>
+        <button class="primary" type="submit">تکمیل نصب</button>
+    </form>
 </section>
 HTML;
     }

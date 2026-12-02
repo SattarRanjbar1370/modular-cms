@@ -1,8 +1,8 @@
-# معماری نصاب مستقل فازهای ۳.۱ و ۳.۲
+# معماری نصاب مستقل فازهای ۳.۱ تا ۳.۳
 
 ## هدف و مرز
 
-در فازهای ۳.۱ و ۳.۲ یک Control Plane مستقل برای bootstrap نصاب، Diagnostics محیط، اتصال PDO و اجرای SQL نسخه‌دار اضافه شده است. این بخش عمداً به Laravel، `vendor/autoload.php`، Composer، Artisan یا Node.js وابسته نیست. ساخت owner و ثبت نصب واقعی در فازهای بعدی انجام می‌شوند.
+در فازهای ۳.۱ تا ۳.۳ یک Control Plane مستقل برای bootstrap نصاب، Diagnostics محیط، اتصال PDO، اجرای SQL نسخه‌دار و تکمیل نصب اضافه شده است. این بخش عمداً به Laravel، `vendor/autoload.php`، Composer، Artisan یا Node.js وابسته نیست. provisioning مالک، تنظیمات اولیه و marker نهایی نیز در همین Control Plane انجام می‌شوند.
 
 ## مرز فایل‌ها
 
@@ -24,7 +24,8 @@ public/installer/
   index.php                 # تنها entry point عمومی
   assets/installer.css
 storage/installer/           # خارج از public؛ runtime محلی و production
-  installed.marker           # فقط پس از نصب واقعی در فاز ۳.۳ فعال می‌شود
+  installed.marker           # فقط پس از تکمیل موفق نصب فعال می‌شود
+  installation.pending.json  # journal خصوصی و بدون secret برای recovery
 ```
 
 `public/installer/index.php` فقط bootstrap مستقل را فراخوانی می‌کند. فایل‌های داخلی `installer/src`، hash توکن، state، session و lock نباید داخل document root قابل دریافت باشند.
@@ -36,13 +37,16 @@ storage/installer/           # خارج از public؛ runtime محلی و produc
 - `POST /installer/diagnostics`: اجرای اتمیک Diagnostics با lock؛
 - `POST /installer/database/test`: اتصال و preflight بدون اجرای SQL؛
 - `POST /installer/database/run`: اجرای تأییدشده SQL نسخه‌دار؛
+- `POST /installer/complete`: اعتبارسنجی تنظیمات، ایجاد نخستین مالک و تکمیل اتمیک flow؛
 - `POST /installer/logout`: پایان نشست و حذف cookie.
 
-در این فاز state فقط وضعیت Diagnostics را ثبت می‌کند و هیچ مسیر موفقی برای اعلام نصب نهایی وجود ندارد. وضعیت‌ها شامل `not_started`، `diagnostics_running`، `diagnostics_failed` و `diagnostics_passed` هستند؛ وضعیت‌های مراحل بعد نیز به‌صورت محافظت‌شده در مدل state رزرو شده‌اند.
+state وضعیت‌های `not_started`، `diagnostics_running`، `diagnostics_failed`، `diagnostics_passed`، `database_pending`، `installation_in_progress`، `failed` و `installed` را ثبت می‌کند. `state.json` فقط برای recovery و نمایش وضعیت است و منبع مستقل تشخیص نصب نیست.
 
 مسیرهای اتصال و اجرای SQL فقط پس از `diagnostics_passed` ادامه پیدا می‌کنند. session فقط برای نمایش نتیجه است و منبع تصمیم امنیتی نیست؛ سرور پیش از اتصال و اجرای SQL Diagnostics تازه اجرا می‌کند.
 
-`installed.marker` منبع مستقل تشخیص نصب واقعی است. مقدار `installed` در `state.json` به‌تنهایی اعتبار امنیتی ندارد و نمی‌تواند یک نصب آزمایشی را قفل کند. ایجاد marker فقط برای flow واقعی نصب رزرو شده و در فاز ۳.۱.۱ اجرا نمی‌شود.
+`installed.marker` منبع مستقل تشخیص نصب واقعی است. مقدار `installed` در `state.json` به‌تنهایی اعتبار امنیتی ندارد و نمی‌تواند یک نصب آزمایشی را قفل کند. marker فقط پس از تأیید Diagnostics، schema/history، ایجاد مالک، تنظیمات پایه، ثبت رویداد امنیتی و تأیید فایل `.env` ایجاد می‌شود.
+
+در صورت شکست پس از ایجاد `.env` یا Owner، journal خصوصی با fingerprint ورودی، hash فایل محیط و شناسه مالک، بدون رمز عبور یا APP_KEY خام، امکان ادامه نصب را فراهم می‌کند. recovery مالک موجود را دوباره ایجاد یا رمز آن را تغییر نمی‌دهد.
 
 ## استقرار ترجیحی
 

@@ -9,6 +9,7 @@ final class CoreSettingsCatalog
     {
         return [
             ['namespace' => 'site', 'key' => 'site.title', 'type' => 'string', 'default' => 'Modular CMS', 'rules' => ['required', 'string', 'max:255'], 'description' => 'Public site title.', 'is_public' => true, 'is_sensitive' => false, 'is_protected' => false],
+            ['namespace' => 'site', 'key' => 'site.url', 'type' => 'url', 'default' => 'http://localhost', 'rules' => ['required', 'url', 'max:2048'], 'description' => 'Canonical public site URL.', 'is_public' => true, 'is_sensitive' => false, 'is_protected' => false],
             ['namespace' => 'site', 'key' => 'site.description', 'type' => 'text', 'default' => 'A lightweight, modular and open-source content management system.', 'rules' => ['required', 'string', 'max:1000'], 'description' => 'Public site description.', 'is_public' => true, 'is_sensitive' => false, 'is_protected' => false],
             ['namespace' => 'site', 'key' => 'site.locale', 'type' => 'string', 'default' => 'en', 'rules' => ['required', 'string', 'max:20'], 'description' => 'Default site locale.', 'is_public' => true, 'is_sensitive' => false, 'is_protected' => false],
             ['namespace' => 'site', 'key' => 'site.timezone', 'type' => 'timezone', 'default' => 'UTC', 'rules' => ['required', 'timezone'], 'description' => 'Default site timezone.', 'is_public' => true, 'is_sensitive' => false, 'is_protected' => false],

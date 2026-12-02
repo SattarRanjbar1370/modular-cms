@@ -33,17 +33,20 @@ final class InstallationMarker
         return true;
     }
 
-    /** Reserved for the real installation flow introduced in phase 3.3. */
     public function activate(): void
     {
         $directory = $this->paths->ensureStateDirectory();
+        $marker = $this->paths->installationMarkerFile();
+        if (is_link($marker) || file_exists($marker)) {
+            throw new RuntimeException('The installation marker already exists.');
+        }
         $temporary = tempnam($directory, '.installed-');
         if ($temporary === false) {
             throw new RuntimeException('The installation marker cannot be created.');
         }
         try {
             chmod($temporary, 0600);
-            if (file_put_contents($temporary, self::CONTENT.PHP_EOL, LOCK_EX) === false || ! rename($temporary, $this->paths->installationMarkerFile())) {
+            if (file_put_contents($temporary, self::CONTENT.PHP_EOL, LOCK_EX) === false || ! rename($temporary, $marker)) {
                 throw new RuntimeException('The installation marker cannot be committed.');
             }
         } finally {

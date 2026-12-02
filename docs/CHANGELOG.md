@@ -1,5 +1,30 @@
 # تغییرات
 
+## Unreleased — Phase 3.3 Secure Installation Completion — 2026-12-02
+
+### Added
+
+- فرم مرحله سوم نصاب برای تنظیمات عمومی سایت و نخستین Owner؛
+- تولید اتمیک `.env` production با APP_KEY سازگار با Laravel و پشتیبانی از رمزهای خاص دیتابیس؛
+- provisioning مستقل Owner، نقش‌ها، مجوزها، Settings و Module Registry پایه؛
+- journal خصوصی recovery برای شکست فایل محیط، transaction مالک یا marker؛
+- فعال‌سازی marker مستقل، ابطال Setup Token و صفحه موفقیت نصب.
+
+### Security
+
+- جلوگیری از بازنویسی `.env` یا تصاحب دیتابیس دارای User/Owner؛
+- hash/bcrypt و عدم ثبت رمزها، APP_KEY خام یا Setup Token در state/journal/log؛
+- ثبت رویداد امنیتی و Audit نصب بدون داده حساس؛
+- revalidation Diagnostics، schema و SQL history پیش از ایجاد Owner.
+
+### Tests
+
+- نصب تازه MySQL و ایجاد دقیقاً یک Owner؛
+- سازگاری APP_KEY و password hash با Laravel؛
+- recovery شکست marker بدون ایجاد Owner تکراری یا تغییر رمز؛
+- رد فایل `.env` موجود، Owner قبلی، ورودی نامعتبر و رمز دیتابیس دارای نویسه خاص؛
+- flow کامل HTTP، قفل نصاب و ابطال Setup Token.
+
 ## Unreleased — Phase 3.2.1 SQL Runner Hardening — 2026-12-02
 
 ### Security Fixes

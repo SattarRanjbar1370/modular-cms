@@ -45,6 +45,16 @@ final class Paths
         return $this->stateDirectory().DIRECTORY_SEPARATOR.'state.json';
     }
 
+    public function installationJournalFile(): string
+    {
+        return $this->stateDirectory().DIRECTORY_SEPARATOR.'installation.pending.json';
+    }
+
+    public function environmentFile(): string
+    {
+        return $this->projectRoot().DIRECTORY_SEPARATOR.'.env';
+    }
+
     public function installationMarkerFile(): string
     {
         return $this->stateDirectory().DIRECTORY_SEPARATOR.'installed.marker';
