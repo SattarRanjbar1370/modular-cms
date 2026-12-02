@@ -166,6 +166,10 @@ final class InstallerHttpSecurityTest extends TestCase
 
     public function test_http_completion_creates_owner_locks_installer_and_expires_setup_token(): void
     {
+        if (getenv('INSTALLER_DB_DATABASE') === false) {
+            $this->markTestSkipped('HTTP completion requires the dedicated MySQL installer database.');
+        }
+
         $root = $this->temporaryRoot();
         $token = 'http-complete-token-'.bin2hex(random_bytes(8));
         $paths = new Paths($root);
