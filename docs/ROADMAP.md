@@ -82,6 +82,17 @@
 - journal خصوصی برای ادامه پس از شکست و فعال‌سازی marker فقط پس از تکمیل کامل؛
 - ابطال Setup Token و خاتمه نشست پس از موفقیت.
 
+## فاز ۳.۴ — اعتبارسنجی نهایی نصاب مستقل
+
+وضعیت: تکمیل‌شده و آماده بررسی کاربر.
+
+- تست یکپارچه مسیر HTTP نصب در محیط MySQL ایزوله؛
+- تأیید ورود واقعی Owner از `/auth/login`، نشست `/auth/me` و مجوزهای Owner؛
+- آزمون recovery پس از شکست marker و failure مرحله ابطال Setup Token؛
+- جلوگیری از bypass HTTPS با Host جعلی، نصب هم‌زمان و افشای فایل‌های private؛
+- چک‌لیست پذیرش دستی cPanel بدون استقرار واقعی؛
+- تکمیل کنترل‌های SQLite/MySQL، Syntax، Pint، Composer، Secret Scan و CI.
+
 ## فاز ۴ — آپدیتر و بازیابی
 
 manifest/signature/checksum، lock، backup، migration runner و rollback.

@@ -1,5 +1,18 @@
 # تغییرات
 
+## Unreleased — Phase 3.4 Installer Final Acceptance — 2026-12-02
+
+### Security and Validation
+
+- جلوگیری از عبور یک درخواست remote با جعل `HTTP_HOST=localhost` در مسیرهای حساس نصب؛
+- قفل ماندن نصب تکمیل‌شده حتی در صورت شکست مرحله ابطال Setup Token پس از فعال‌شدن marker؛
+- تأیید ورود واقعی Owner از `/auth/login`، نشست Laravel و مجوزهای Owner در تست MySQL؛
+- جداسازی کامل تست‌های installer MySQL از اجرای SQLite.
+
+### Documentation
+
+- اضافه‌شدن چک‌لیست پذیرش دستی نصب برای cPanel و هاست اشتراکی در `docs/INSTALLER_MANUAL_ACCEPTANCE.md`.
+
 ## Unreleased — Phase 3.3 Secure Installation Completion — 2026-12-02
 
 ### Added

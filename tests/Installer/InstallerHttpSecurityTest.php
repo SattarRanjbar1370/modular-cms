@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Installer;
 
+use App\Models\User;
+use App\Services\AuthorizationService;
 use Installer\Database\DatabaseConfig;
 use Installer\Database\PdoConnectionFactory;
 use Installer\Security\SetupTokenStore;
@@ -11,7 +13,7 @@ use Installer\State\InstallationMarker;
 use Installer\Support\JsonFileStore;
 use Installer\Support\Paths;
 use PDO;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 final class InstallerHttpSecurityTest extends TestCase
 {
@@ -164,6 +166,30 @@ final class InstallerHttpSecurityTest extends TestCase
         }
     }
 
+    public function test_remote_client_cannot_bypass_https_by_spoofing_localhost_host(): void
+    {
+        $root = $this->temporaryRoot();
+        $token = 'http-https-token-'.bin2hex(random_bytes(8));
+        (new SetupTokenStore(new Paths($root)))->writeHash(password_hash($token, PASSWORD_DEFAULT));
+
+        try {
+            $initial = $this->httpRequest($root, 'GET', '/installer/');
+            $login = $this->httpRequest($root, 'POST', '/installer/login', ['csrf' => $initial['session']['csrf'], 'setup_token' => $token], $initial['session_id']);
+            $blocked = $this->httpRequest($root, 'POST', '/installer/complete', [
+                'csrf' => $login['session']['csrf'],
+                'confirm' => '1',
+            ], $login['session_id'], false, '203.0.113.10', 'localhost');
+
+            $this->assertSame(303, $blocked['status']);
+            $state = (new JsonFileStore((new Paths($root))->stateFile(), new Paths($root)))->read([]);
+            $this->assertSame('failed', $state['status'] ?? null);
+            $this->assertSame('INSECURE_TRANSPORT', $state['installation_error'] ?? null);
+            $this->assertFalse((new InstallationMarker(new Paths($root)))->isInstalled());
+        } finally {
+            $this->removeDirectory($root);
+        }
+    }
+
     public function test_http_completion_creates_owner_locks_installer_and_expires_setup_token(): void
     {
         if (getenv('INSTALLER_DB_DATABASE') === false) {
@@ -215,6 +241,19 @@ final class InstallerHttpSecurityTest extends TestCase
             $this->assertSame(1, (int) $pdo->query('SELECT COUNT(*) FROM `users`')->fetchColumn());
             $this->assertStringNotContainsString($token, (string) file_get_contents($paths->environmentFile()));
             $this->assertTokenAbsentFromFiles($root, $token);
+
+            $ownerLogin = $this->postJson('/auth/login', [
+                'email' => 'http-owner@example.test',
+                'password' => 'A-secure-http-owner-password-123',
+            ]);
+            $ownerLogin->assertOk()->assertJsonPath('user.email', 'http-owner@example.test');
+            $this->getJson('/auth/me')->assertOk()->assertJsonPath('user.email', 'http-owner@example.test');
+            $owner = User::query()->where('email', 'http-owner@example.test')->firstOrFail();
+            $authorization = app(AuthorizationService::class);
+            $this->assertTrue($authorization->allowsForAccount($owner, 'settings.view'));
+            $this->assertTrue($authorization->allowsForAccount($owner, 'posts.create'));
+            $this->postJson('/auth/logout')->assertOk();
+
             $locked = $this->httpRequest($root, 'GET', '/installer/');
             $this->assertSame(410, $locked['status']);
             $oldLogin = $this->httpRequest($root, 'POST', '/installer/login', ['csrf' => $initial['session']['csrf'], 'setup_token' => $token], $login['session_id']);
@@ -227,7 +266,7 @@ final class InstallerHttpSecurityTest extends TestCase
 
     /** @param array<string, string> $post */
     /** @return array{status:int,session_id:string,session:array<string,mixed>,body:string} */
-    private function httpRequest(string $root, string $method, string $uri, array $post = [], ?string $sessionId = null, bool $expire = false, string $ip = '127.0.0.30'): array
+    private function httpRequest(string $root, string $method, string $uri, array $post = [], ?string $sessionId = null, bool $expire = false, string $ip = '127.0.0.30', string $host = '127.0.0.1'): array
     {
         $bootstrap = var_export($this->projectRoot().'/installer/bootstrap.php', true);
         $rootCode = var_export($root, true);
@@ -238,7 +277,7 @@ final class InstallerHttpSecurityTest extends TestCase
             'SERVER_PORT' => '8000',
             'HTTPS' => '',
             'DOCUMENT_ROOT' => $root.'/public',
-            'HTTP_HOST' => '127.0.0.1',
+            'HTTP_HOST' => $host,
         ], true);
         $postCode = var_export($post, true);
         $cookieCode = var_export($sessionId === null ? [] : ['modular_cms_installer' => $sessionId], true);

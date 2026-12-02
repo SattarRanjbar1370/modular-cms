@@ -188,6 +188,34 @@ final class InstallationProvisioningTest extends TestCase
         $this->assertNull((new InstallationJournal($this->paths))->current());
     }
 
+    public function test_token_invalidation_failure_after_marker_keeps_install_locked(): void
+    {
+        $tokens = new SetupTokenStore($this->paths);
+        $token = 'token-failure-'.bin2hex(random_bytes(8));
+        $tokens->writeHash(password_hash($token, PASSWORD_DEFAULT));
+        $this->prepareDiagnostics();
+        unlink($this->paths->setupTokenFile());
+        mkdir($this->paths->setupTokenFile(), 0750, true);
+
+        try {
+            $this->provisioner($tokens)->complete($this->pdo, $this->config, $this->input());
+            $this->fail('A token invalidation failure must be reported after the marker is active.');
+        } catch (InstallationException $exception) {
+            $this->assertSame('INSTALLATION_FAILED', $exception->errorCode());
+        }
+
+        $this->assertTrue((new InstallationMarker($this->paths))->isInstalled());
+        $this->assertTrue(is_dir($this->paths->setupTokenFile()));
+        $this->assertSame(1, (int) $this->pdo->query('SELECT COUNT(*) FROM `users`')->fetchColumn());
+
+        try {
+            $this->provisioner($tokens)->complete($this->pdo, $this->config, $this->input());
+            $this->fail('A completed installation must remain locked after finalization failure.');
+        } catch (InstallationException $exception) {
+            $this->assertSame('CMS_ALREADY_INSTALLED', $exception->errorCode());
+        }
+    }
+
     public function test_invalid_owner_input_does_not_write_environment_or_database_owner(): void
     {
         $this->prepareDiagnostics();

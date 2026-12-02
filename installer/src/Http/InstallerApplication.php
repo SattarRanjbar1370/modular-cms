@@ -409,6 +409,13 @@ final class InstallerApplication
         if (($_SERVER['HTTPS'] ?? '') === 'on' || (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443) {
             return true;
         }
+        $remoteAddress = strtolower(trim((string) ($_SERVER['REMOTE_ADDR'] ?? '')));
+        $isLoopback = $remoteAddress === 'localhost'
+            || $remoteAddress === '::1'
+            || (filter_var($remoteAddress, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false && str_starts_with($remoteAddress, '127.'));
+        if (! $isLoopback) {
+            return false;
+        }
         $host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
         $host = preg_replace('/:\d+\z/', '', $host) ?? $host;
 

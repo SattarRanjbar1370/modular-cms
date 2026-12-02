@@ -63,8 +63,8 @@ final class SetupTokenStore
     {
         $this->paths->ensureStateDirectory();
         $file = $this->paths->setupTokenFile();
-        if (is_link($file)) {
-            throw new RuntimeException('The setup token hash cannot be a symlink.');
+        if (is_link($file) || (file_exists($file) && ! is_file($file))) {
+            throw new RuntimeException('The setup token hash cannot be invalidated safely.');
         }
         if (is_file($file) && ! unlink($file)) {
             throw new RuntimeException('The setup token hash cannot be invalidated.');

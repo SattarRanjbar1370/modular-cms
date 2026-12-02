@@ -1,6 +1,6 @@
 # نیازمندی‌های Installer و Updater آینده
 
-این سند قرارداد کلی Installer/Updater و وضعیت اجرای آن‌ها را نگه می‌دارد. در فاز ۳.۲ اتصال مستقل MySQL، preflight، history و SQL Runner اضافه شده‌اند؛ owner، نصب واقعی، updater و recovery کامل هنوز ساخته نشده‌اند.
+این سند قرارداد کلی Installer/Updater و وضعیت اجرای آن‌ها را نگه می‌دارد. تا پایان فاز ۳.۴، bootstrap مستقل، Diagnostics، اتصال MySQL، preflight، history، SQL Runner، تکمیل نصب، Owner provisioning و recovery نهایی اعتبارسنجی شده‌اند؛ Updater و استقرار واقعی خارج از این فاز هستند.
 
 ## وضعیت فاز ۳.۱
 

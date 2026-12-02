@@ -14,6 +14,7 @@
 - cookie نشست `HttpOnly`، `SameSite=Strict` و در HTTPS دارای `Secure` است؛
 - نشست پس از ورود regenerate می‌شود و عمر محدودی دارد؛
 - login و logout فقط با درخواست POST و CSRF معتبر انجام می‌شوند؛ درخواست logout نامعتبر نشست را تغییر نمی‌دهد؛
+- در production ارسال اطلاعات دیتابیس و تکمیل نصب فقط روی HTTPS مجاز است؛ استثنای HTTP فقط برای اتصال loopback واقعی با `REMOTE_ADDR` و Host محلی اعمال می‌شود و جعل Host از یک client remote پذیرفته نیست؛
 - login به rate limit وابسته است و تلاش‌های ناموفق در مسیر private ثبت می‌شوند؛
 - اجرای Diagnostics با lock فایل و `flock` از اجرای هم‌زمان جلوگیری می‌کند؛
 - lock، state، attempt counter و session در مسیر خارج از public و با نوشتن اتمیک ذخیره می‌شوند؛
@@ -40,6 +41,7 @@
 - ایجاد Owner، نقش Owner، مجوزهای سیستم، Settings و ماژول‌های پایه در یک transaction انجام می‌شود؛
 - وجود User یا Owner قبلی بدون evidence قابل اعتبارسنجی، به‌عنوان ابهام مالکیت رد می‌شود؛
 - شکست marker یا نوشتن فایل محیط نباید Owner تکراری ایجاد کند و recovery با تطبیق hash و fingerprint انجام می‌شود.
+- اگر marker فعال شود اما ابطال Setup Token یا پاک‌سازی journal شکست بخورد، نصب همچنان قفل باقی می‌ماند و اجرای مجدد به‌عنوان نصب تکمیل‌شده رد می‌شود؛ وضعیت باقی‌مانده باید فقط با recovery کنترل‌شده بررسی شود.
 
 ## محدودیت فاز
 

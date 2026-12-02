@@ -48,6 +48,8 @@ state وضعیت‌های `not_started`، `diagnostics_running`، `diagnostics_f
 
 در صورت شکست پس از ایجاد `.env` یا Owner، journal خصوصی با fingerprint ورودی، hash فایل محیط و شناسه مالک، بدون رمز عبور یا APP_KEY خام، امکان ادامه نصب را فراهم می‌کند. recovery مالک موجود را دوباره ایجاد یا رمز آن را تغییر نمی‌دهد.
 
+پس از فعال‌شدن marker، هر failure در ابطال Setup Token یا پاک‌سازی journal نصب را از نظر امنیتی تکمیل‌شده و قفل‌شده نگه می‌دارد؛ retry نباید Owner یا APP_KEY جدید ایجاد کند.
+
 ## استقرار ترجیحی
 
 در هاست اشتراکی، کل پروژه و `storage` باید خارج از `public_html` باشند و فقط محتوای `public/` در document root قرار گیرد. اگر مجبور به استفاده از wrapper عمومی هستیم، wrapper باید به مسیر private واقعی اشاره کند و کد داخلی، `.env`، `vendor` و state هرگز در مسیر عمومی کپی نشوند.
