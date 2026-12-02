@@ -6,6 +6,7 @@ namespace Tests\Installer;
 
 use App\Models\User;
 use App\Services\AuthorizationService;
+use Illuminate\Support\Facades\DB;
 use Installer\Database\DatabaseConfig;
 use Installer\Database\PdoConnectionFactory;
 use Installer\Security\SetupTokenStore;
@@ -241,6 +242,7 @@ final class InstallerHttpSecurityTest extends TestCase
             $this->assertSame(1, (int) $pdo->query('SELECT COUNT(*) FROM `users`')->fetchColumn());
             $this->assertStringNotContainsString($token, (string) file_get_contents($paths->environmentFile()));
             $this->assertTokenAbsentFromFiles($root, $token);
+            $this->useInstallerDatabaseForLaravel($database);
 
             $ownerLogin = $this->postJson('/auth/login', [
                 'email' => 'http-owner@example.test',
@@ -331,6 +333,21 @@ final class InstallerHttpSecurityTest extends TestCase
             $pdo->exec('DROP TABLE IF EXISTS `'.str_replace('`', '``', (string) $table).'`');
         }
         $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
+    }
+
+    /** @param array<string, string> $database */
+    private function useInstallerDatabaseForLaravel(array $database): void
+    {
+        config([
+            'database.default' => 'mysql',
+            'database.connections.mysql.host' => $database['db_host'],
+            'database.connections.mysql.port' => $database['db_port'],
+            'database.connections.mysql.database' => $database['db_name'],
+            'database.connections.mysql.username' => $database['db_username'],
+            'database.connections.mysql.password' => $database['db_password'],
+        ]);
+        DB::purge('mysql');
+        DB::reconnect('mysql');
     }
 
     private function temporaryRoot(): string
