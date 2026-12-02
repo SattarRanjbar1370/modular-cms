@@ -6,9 +6,11 @@ namespace Installer\Http;
 
 use Installer\Database\DatabaseConfig;
 use Installer\Database\DatabasePreflight;
+use Installer\Database\DatabasePreflightException;
 use Installer\Database\InstallerDatabaseException;
 use Installer\Database\PdoConnectionFactory;
 use Installer\Diagnostics\DiagnosticResult;
+use Installer\Diagnostics\DiagnosticsGate;
 use Installer\Diagnostics\EnvironmentDiagnostics;
 use Installer\Security\AttemptLimiter;
 use Installer\Security\InstallationLock;
@@ -34,6 +36,7 @@ final class InstallerApplication
         private readonly AttemptLimiter $attempts,
         private readonly InstallationLock $lock,
         private readonly EnvironmentDiagnostics $diagnostics,
+        private readonly DiagnosticsGate $diagnosticsGate,
         private readonly InstallationMarker $marker,
         private readonly PdoConnectionFactory $databaseFactory,
         private readonly DatabasePreflight $databasePreflight,
@@ -184,6 +187,7 @@ final class InstallerApplication
             $this->redirect('/installer/');
         }
         try {
+            $this->requireDiagnosticsReady();
             $config = $this->databaseConfigFromRequest();
             $this->session->setDatabaseSafeForm($config->safeArray());
             $pdo = $this->databaseFactory->connect($config);
@@ -224,6 +228,7 @@ final class InstallerApplication
             $this->redirect('/installer/');
         }
         try {
+            $this->requireDiagnosticsReady();
             if ($this->marker->isInstalled()) {
                 throw new SqlRunnerException('CMS_ALREADY_INSTALLED', 'The CMS installation marker is active.');
             }
@@ -262,6 +267,20 @@ final class InstallerApplication
         ]);
     }
 
+    private function requireDiagnosticsReady(): void
+    {
+        $state = $this->state->current();
+        if (($state['status'] ?? null) !== 'diagnostics_passed') {
+            throw new DatabasePreflightException('DIAGNOSTICS_REQUIRED', 'Environment diagnostics must pass before database operations.');
+        }
+        $results = $this->diagnosticsGate->run();
+        if ($this->diagnosticsGate->ready($results)) {
+            return;
+        }
+        $this->state->recordDiagnostics($results);
+        throw new DatabasePreflightException('DIAGNOSTICS_CRITICAL_FAILED', 'Critical environment diagnostics failed.');
+    }
+
     private function recordDatabaseFailure(string $errorCode, string $message): void
     {
         $this->session->setDatabaseResult([
@@ -293,8 +312,11 @@ final class InstallerApplication
             'DB_PRIVILEGES_INSUFFICIENT' => 'کاربر دیتابیس مجوزهای لازم را ندارد.',
             'DB_FOREIGN_TABLES' => 'دیتابیس شامل جدول‌های نامرتبط است و برای نصب قابل استفاده نیست.',
             'DB_SCHEMA_INCOMPATIBLE' => 'ساختار جدول‌های CMS با قرارداد مورد انتظار سازگار نیست.',
+            'DIAGNOSTICS_REQUIRED' => 'ابتدا Diagnostics محیط را با موفقیت اجرا کنید.',
+            'DIAGNOSTICS_CRITICAL_FAILED' => 'یکی از بررسی‌های ضروری محیط شکست خورده است؛ اجرای دیتابیس متوقف شد.',
             'SQL_VERSION_MISSING', 'SQL_FILENAME_INVALID', 'SQL_VERSION_DUPLICATE' => 'فهرست SQL نسخه‌دار معتبر نیست.',
             'SQL_CHECKSUM_MISMATCH' => 'Checksum یکی از SQLهای قبلاً اجراشده تغییر کرده است.',
+            'SQL_HISTORY_UNKNOWN_VERSION', 'SQL_HISTORY_INVALID_STATUS', 'SQL_HISTORY_OUT_OF_ORDER', 'SQL_HISTORY_INVALID_STATE' => 'تاریخچه اجرای SQL معتبر نیست و نیازمند بررسی recovery است.',
             'SQL_LOCK_TIMEOUT' => 'عملیات دیگری روی همین دیتابیس در حال اجراست.',
             'SQL_POSTCONDITION_FAILED', 'SQL_APPLIED_SCHEMA_MISMATCH' => 'ساختار دیتابیس پس از اجرای نسخه کامل نیست و نیازمند recovery است.',
             'CMS_ALREADY_INSTALLED' => 'نصب قبلاً تکمیل شده و عملیات نصاب قفل است.',

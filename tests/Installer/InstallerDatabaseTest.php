@@ -10,11 +10,14 @@ use Installer\Database\DatabaseInputException;
 use Installer\Database\DatabaseLock;
 use Installer\Database\DatabasePreflight;
 use Installer\Database\PdoConnectionFactory;
+use Installer\Diagnostics\DiagnosticsGate;
+use Installer\Diagnostics\EnvironmentDiagnostics;
 use Installer\Sql\SqlCatalogException;
 use Installer\Sql\SqlHistoryStore;
 use Installer\Sql\SqlRunner;
 use Installer\Sql\SqlRunnerException;
 use Installer\Sql\SqlScriptParser;
+use Installer\Sql\SqlVersion;
 use Installer\Sql\SqlVersionCatalog;
 use Installer\State\InstallationMarker;
 use Installer\Support\Paths;
@@ -116,6 +119,139 @@ final class InstallerDatabaseTest extends TestCase
         $this->assertSame(['applied'], array_values(array_unique(array_column($this->history->rows($this->pdo), 'status'))));
     }
 
+    public function test_interrupted_versions_one_to_three_resume_and_preserve_data(): void
+    {
+        foreach ([1, 2, 3] as $interruptedVersion) {
+            $this->resetDedicatedDatabase();
+            $versions = $this->catalog->versions();
+            $this->history->ensure($this->pdo);
+            for ($index = 0; $index < $interruptedVersion - 1; $index++) {
+                $version = $versions[$index];
+                $this->history->insertPending($this->pdo, $version);
+                $this->history->markRunning($this->pdo, $version->version);
+                $this->executeRawVersion($version->path);
+                $this->history->markApplied($this->pdo, $version->version, 0.001);
+            }
+
+            $version = $versions[$interruptedVersion - 1];
+            $this->executeRawStatements($version->path, 1);
+            $this->insertRecoveryFixture($interruptedVersion);
+            $this->history->insertPending($this->pdo, $version);
+            $this->history->markRunning($this->pdo, $version->version);
+
+            $result = $this->runner()->run($this->pdo, $this->config);
+
+            $this->assertSame('applied', $result->status);
+            $this->assertSame(['applied'], array_values(array_unique(array_column($this->history->rows($this->pdo), 'status'))));
+            $this->assertSame(1, $this->preservedFixtureCount($interruptedVersion));
+        }
+    }
+
+    public function test_compatible_schema_without_history_is_recoverable(): void
+    {
+        foreach ($this->catalog->versions() as $version) {
+            $this->executeRawVersion($version->path);
+        }
+
+        $inspection = $this->preflight->inspect($this->pdo);
+        $this->assertSame('cms_partial', $inspection->status);
+        $this->assertTrue($inspection->canProceed);
+        $this->assertSame([], $inspection->missingStructure);
+
+        $result = $this->runner()->run($this->pdo, $this->config);
+
+        $this->assertSame('applied', $result->status);
+        $this->assertCount(5, $this->history->rows($this->pdo));
+        $this->assertSame(['applied'], array_values(array_unique(array_column($this->history->rows($this->pdo), 'status'))));
+    }
+
+    public function test_incomplete_existing_table_is_rejected_without_deletion(): void
+    {
+        $this->pdo->exec('CREATE TABLE `users` (`id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, `email` INT NOT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+        $inspection = $this->preflight->inspect($this->pdo);
+
+        $this->assertSame('incompatible', $inspection->status);
+        $this->assertFalse($inspection->canProceed);
+        $this->assertContains('users.email.type', $inspection->missingStructure);
+        try {
+            $this->runner()->run($this->pdo, $this->config);
+            $this->fail('An incomplete existing table must not be accepted.');
+        } catch (SqlRunnerException $exception) {
+            $this->assertSame('DB_SCHEMA_INCOMPATIBLE', $exception->errorCode());
+        }
+        $this->assertTrue($this->tableExists('users'));
+        $this->assertFalse($this->tableExists('cms_schema_versions'));
+    }
+
+    public function test_wrong_unique_index_and_foreign_key_are_rejected(): void
+    {
+        $version = $this->catalog->versions()[0];
+        $this->executeRawVersion($version->path);
+        $this->pdo->exec("ALTER TABLE `users` MODIFY COLUMN `status` VARCHAR(20) NULL DEFAULT 'disabled'");
+        $this->pdo->exec('ALTER TABLE `users` DROP INDEX `users_email_unique`');
+        $this->pdo->exec('ALTER TABLE `users` DROP INDEX `users_status_access_expires_at_index`');
+        $this->pdo->exec('ALTER TABLE `agents` DROP FOREIGN KEY `agents_responsible_user_id_foreign`');
+        $this->pdo->exec('ALTER TABLE `agents` ADD CONSTRAINT `wrong_agents_user_foreign` FOREIGN KEY (`responsible_user_id`) REFERENCES `roles` (`id`) ON DELETE SET NULL');
+
+        $inspection = $this->preflight->inspect($this->pdo);
+
+        $this->assertFalse($inspection->canProceed);
+        $this->assertContains('users.status.nullable', $inspection->missingStructure);
+        $this->assertContains('users.status.default', $inspection->missingStructure);
+        $this->assertContains('users.unique.users_email_unique', $inspection->missingStructure);
+        $this->assertContains('users.index.users_status_access_expires_at_index', $inspection->missingStructure);
+        $this->assertContains('agents.foreign.agents_responsible_user_id_foreign', $inspection->missingStructure);
+        try {
+            $this->runner()->run($this->pdo, $this->config);
+            $this->fail('A mismatched index or foreign key must be rejected.');
+        } catch (SqlRunnerException $exception) {
+            $this->assertSame('DB_SCHEMA_INCOMPATIBLE', $exception->errorCode());
+        }
+        $this->assertFalse($this->tableExists('cms_schema_versions'));
+    }
+
+    public function test_invalid_history_versions_and_order_are_rejected(): void
+    {
+        $this->history->ensure($this->pdo);
+        $this->pdo->exec('ALTER TABLE `cms_schema_versions` DROP CHECK `cms_schema_versions_status_check`');
+        $invalidStatusVersion = $this->catalog->versions()[0];
+        $this->pdo->prepare('INSERT INTO `cms_schema_versions` (`version`, `filename`, `checksum`, `status`) VALUES (:version, :filename, :checksum, \'bogus\')')->execute([
+            'version' => $invalidStatusVersion->version,
+            'filename' => $invalidStatusVersion->filename,
+            'checksum' => $invalidStatusVersion->checksum,
+        ]);
+        try {
+            $this->runner()->run($this->pdo, $this->config);
+            $this->fail('Invalid history statuses must be rejected.');
+        } catch (SqlRunnerException $exception) {
+            $this->assertSame('SQL_HISTORY_INVALID_STATUS', $exception->errorCode());
+        }
+
+        $this->resetDedicatedDatabase();
+        $this->history->ensure($this->pdo);
+        $unknown = new SqlVersion(99, '0099_unknown.sql', '', str_repeat('a', 64));
+        $this->history->insertPending($this->pdo, $unknown);
+        try {
+            $this->runner()->run($this->pdo, $this->config);
+            $this->fail('Unknown history versions must be rejected.');
+        } catch (SqlRunnerException $exception) {
+            $this->assertSame('SQL_HISTORY_UNKNOWN_VERSION', $exception->errorCode());
+        }
+
+        $this->resetDedicatedDatabase();
+        $this->history->ensure($this->pdo);
+        $second = $this->catalog->versions()[1];
+        $this->history->insertPending($this->pdo, $second);
+        $this->history->markRunning($this->pdo, $second->version);
+        $this->history->markApplied($this->pdo, $second->version, 0.001);
+        try {
+            $this->runner()->run($this->pdo, $this->config);
+            $this->fail('Out-of-order applied versions must be rejected.');
+        } catch (SqlRunnerException $exception) {
+            $this->assertSame('SQL_HISTORY_OUT_OF_ORDER', $exception->errorCode());
+        }
+    }
+
     public function test_foreign_database_checksum_and_database_lock_are_safe(): void
     {
         $this->pdo->exec('CREATE TABLE `foreign_fixture` (`id` INT NOT NULL) ENGINE=InnoDB');
@@ -146,6 +282,12 @@ final class InstallerDatabaseTest extends TestCase
         $secondLock = new DatabaseLock;
         $this->assertTrue($firstLock->acquire($this->pdo, $this->config));
         $this->assertFalse($secondLock->acquire($second, $this->config, 0));
+        try {
+            $this->runner()->run($second, $this->config, null, 0);
+            $this->fail('A concurrent SQL runner must be rejected by the advisory lock.');
+        } catch (SqlRunnerException $exception) {
+            $this->assertSame('SQL_LOCK_TIMEOUT', $exception->errorCode());
+        }
         $firstLock->release($this->pdo);
         $this->assertTrue($secondLock->acquire($second, $this->config, 0));
         $secondLock->release($second);
@@ -196,16 +338,48 @@ final class InstallerDatabaseTest extends TestCase
     {
         $marker = new InstallationMarker($this->paths);
 
-        return new SqlRunner($this->catalog, $this->preflight, $this->history, new DatabaseLock, $marker);
+        $diagnostics = new EnvironmentDiagnostics($this->paths, require $this->projectRoot().'/installer/config.php');
+
+        return new SqlRunner($this->catalog, $this->preflight, $this->history, new DatabaseLock, $marker, new DiagnosticsGate($diagnostics));
     }
 
     private function executeRawVersion(string $path): void
     {
+        $this->executeRawStatements($path);
+    }
+
+    private function executeRawStatements(string $path, ?int $limit = null): void
+    {
         $sql = file_get_contents($path);
         $this->assertIsString($sql);
-        foreach (SqlScriptParser::split($sql) as $statement) {
+        $statements = SqlScriptParser::split($sql);
+        if ($limit !== null) {
+            $statements = array_slice($statements, 0, $limit);
+        }
+        foreach ($statements as $statement) {
             $this->pdo->exec($statement);
         }
+    }
+
+    private function insertRecoveryFixture(int $version): void
+    {
+        match ($version) {
+            1 => $this->pdo->exec("INSERT INTO `users` (`name`, `email`, `password`) VALUES ('Recovery User', 'recovery@example.test', 'hash')"),
+            2 => $this->pdo->exec("INSERT INTO `settings` (`namespace`, `key`, `type`) VALUES ('site', 'recovery', 'string')"),
+            3 => $this->pdo->exec("INSERT INTO `categories` (`name`, `slug`) VALUES ('Recovery', 'recovery')"),
+            default => null,
+        };
+    }
+
+    private function preservedFixtureCount(int $version): int
+    {
+        $table = match ($version) {
+            1 => 'users',
+            2 => 'settings',
+            3 => 'categories',
+        };
+
+        return (int) $this->pdo->query('SELECT COUNT(*) FROM `'.$table.'`')->fetchColumn();
     }
 
     private function tableExists(string $table): bool

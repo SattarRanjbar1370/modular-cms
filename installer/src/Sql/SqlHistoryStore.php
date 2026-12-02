@@ -11,6 +11,9 @@ final class SqlHistoryStore
 {
     public const TABLE = 'cms_schema_versions';
 
+    /** @var list<string> */
+    public const STATUSES = ['pending', 'running', 'applied', 'failed', 'recovery_required'];
+
     public function ensure(PDO $pdo): void
     {
         try {
@@ -25,7 +28,8 @@ CREATE TABLE IF NOT EXISTS `cms_schema_versions` (
     `execution_duration` DECIMAL(14,6) NULL,
     `error_code` VARCHAR(100) NULL,
     PRIMARY KEY (`version`),
-    KEY `cms_schema_versions_status_index` (`status`)
+    KEY `cms_schema_versions_status_index` (`status`),
+    CONSTRAINT `cms_schema_versions_status_check` CHECK (`status` IN ('pending', 'running', 'applied', 'failed', 'recovery_required'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
 SQL);
         } catch (PDOException) {
@@ -72,6 +76,11 @@ SQL);
     public function markRecoveryRequired(PDO $pdo, int $version, string $errorCode, float $duration): void
     {
         $this->update($pdo, $version, "`status` = 'recovery_required', `completed_at` = UTC_TIMESTAMP(6), `execution_duration` = :duration, `error_code` = :error_code", ['duration' => $duration, 'error_code' => $errorCode]);
+    }
+
+    public function markFailed(PDO $pdo, int $version, string $errorCode, float $duration): void
+    {
+        $this->update($pdo, $version, "`status` = 'failed', `completed_at` = UTC_TIMESTAMP(6), `execution_duration` = :duration, `error_code` = :error_code", ['duration' => $duration, 'error_code' => $errorCode]);
     }
 
     /** @param array<string, scalar> $parameters */

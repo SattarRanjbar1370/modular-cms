@@ -19,7 +19,7 @@ final class DiagnosticResult
 
     public function blocksInstallation(): bool
     {
-        return $this->status === 'failed' && $this->importance === 'critical';
+        return $this->status !== 'passed' && $this->importance === 'critical';
     }
 
     /** @return array<string, mixed> */

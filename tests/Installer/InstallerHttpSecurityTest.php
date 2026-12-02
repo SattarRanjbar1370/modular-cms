@@ -116,6 +116,51 @@ final class InstallerHttpSecurityTest extends TestCase
         }
     }
 
+    public function test_database_routes_require_successful_diagnostics_and_recheck_environment(): void
+    {
+        $root = $this->temporaryRoot();
+        $token = 'http-diagnostics-gate-'.bin2hex(random_bytes(8));
+        (new SetupTokenStore(new Paths($root)))->writeHash(password_hash($token, PASSWORD_DEFAULT));
+
+        try {
+            $initial = $this->httpRequest($root, 'GET', '/installer/');
+            $login = $this->httpRequest($root, 'POST', '/installer/login', ['csrf' => $initial['session']['csrf'], 'setup_token' => $token], $initial['session_id']);
+            $blocked = $this->httpRequest($root, 'POST', '/installer/database/run', [
+                'csrf' => $login['session']['csrf'],
+                'confirm' => '1',
+                'db_host' => '127.0.0.1',
+                'db_port' => '3306',
+                'db_name' => 'modular_cms_test',
+                'db_username' => 'modular',
+                'db_password' => 'not-used',
+            ], $login['session_id']);
+
+            $this->assertSame(303, $blocked['status']);
+            $this->assertSame('DIAGNOSTICS_REQUIRED', $blocked['session']['database_result']['error_code'] ?? null);
+
+            $diagnostics = $this->httpRequest($root, 'POST', '/installer/diagnostics', ['csrf' => $login['session']['csrf']], $login['session_id']);
+            $this->assertSame(303, $diagnostics['status']);
+            mkdir($root.'/public', 0750, true);
+            mkdir($root.'/public/app', 0750, true);
+            $stale = $this->httpRequest($root, 'POST', '/installer/database/run', [
+                'csrf' => $diagnostics['session']['csrf'],
+                'confirm' => '1',
+                'db_host' => '127.0.0.1',
+                'db_port' => '3306',
+                'db_name' => 'modular_cms_test',
+                'db_username' => 'modular',
+                'db_password' => 'not-used',
+            ], $diagnostics['session_id']);
+
+            $this->assertSame(303, $stale['status']);
+            $this->assertSame('DIAGNOSTICS_CRITICAL_FAILED', $stale['session']['database_result']['error_code'] ?? null);
+            $state = (new JsonFileStore((new Paths($root))->stateFile(), new Paths($root)))->read([]);
+            $this->assertSame('diagnostics_failed', $state['status'] ?? null);
+        } finally {
+            $this->removeDirectory($root);
+        }
+    }
+
     /** @param array<string, string> $post */
     /** @return array{status:int,session_id:string,session:array<string,mixed>,body:string} */
     private function httpRequest(string $root, string $method, string $uri, array $post = [], ?string $sessionId = null, bool $expire = false, string $ip = '127.0.0.30'): array

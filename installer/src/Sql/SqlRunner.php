@@ -7,6 +7,7 @@ namespace Installer\Sql;
 use Installer\Database\DatabaseConfig;
 use Installer\Database\DatabaseLock;
 use Installer\Database\DatabasePreflight;
+use Installer\Diagnostics\DiagnosticsGate;
 use Installer\State\InstallationMarker;
 use PDO;
 use PDOException;
@@ -19,16 +20,18 @@ final class SqlRunner
         private readonly SqlHistoryStore $history,
         private readonly DatabaseLock $databaseLock,
         private readonly InstallationMarker $marker,
+        private readonly DiagnosticsGate $diagnosticsGate,
     ) {}
 
     /** @param callable(array<string, mixed>):void|null $progress */
-    public function run(PDO $pdo, DatabaseConfig $config, ?callable $progress = null): SqlRunResult
+    public function run(PDO $pdo, DatabaseConfig $config, ?callable $progress = null, int $lockTimeout = 5): SqlRunResult
     {
         if ($this->marker->isInstalled()) {
             throw new SqlRunnerException('CMS_ALREADY_INSTALLED', 'The CMS installation marker is active.');
         }
+        $this->diagnosticsGate->assertReady();
         $versions = $this->catalog->versions();
-        if (! $this->databaseLock->acquire($pdo, $config)) {
+        if (! $this->databaseLock->acquire($pdo, $config, $lockTimeout)) {
             throw new SqlRunnerException('SQL_LOCK_TIMEOUT', 'Another database operation is already running.');
         }
         try {
@@ -41,6 +44,7 @@ final class SqlRunner
             }
             $this->history->ensure($pdo);
             $history = $this->history->rows($pdo);
+            $this->validateHistory($history, $versions);
             $results = [];
             $changed = false;
 
@@ -48,6 +52,11 @@ final class SqlRunner
                 $record = $history[$version->version] ?? null;
                 if (is_array($record) && ((string) ($record['filename'] ?? '') !== $version->filename || ! hash_equals($version->checksum, (string) ($record['checksum'] ?? '')))) {
                     throw new SqlRunnerException('SQL_CHECKSUM_MISMATCH', 'A previously executed SQL file has changed.');
+                }
+                if (is_array($record) && ($record['status'] ?? '') === 'running') {
+                    $this->history->markRecoveryRequired($pdo, $version->version, 'INTERRUPTED_RUN', 0.0);
+                    $record['status'] = 'recovery_required';
+                    $history[$version->version] = $record;
                 }
                 if (is_array($record) && ($record['status'] ?? '') === 'applied') {
                     if ($this->preflight->missingForVersion($pdo, $version->version) !== []) {
@@ -75,8 +84,13 @@ final class SqlRunner
                     $changed = true;
                     $this->progress($progress, $version, 'applied');
                 } catch (SqlRunnerException $exception) {
-                    $this->history->markRecoveryRequired($pdo, $version->version, $exception->errorCode(), microtime(true) - $started);
-                    $this->progress($progress, $version, 'recovery_required');
+                    if ($exception->errorCode() === 'SQL_READ_FAILED') {
+                        $this->history->markFailed($pdo, $version->version, $exception->errorCode(), microtime(true) - $started);
+                        $this->progress($progress, $version, 'failed');
+                    } else {
+                        $this->history->markRecoveryRequired($pdo, $version->version, $exception->errorCode(), microtime(true) - $started);
+                        $this->progress($progress, $version, 'recovery_required');
+                    }
                     throw $exception;
                 } catch (PDOException) {
                     $errorCode = 'SQL_EXECUTION_FAILED';
@@ -103,6 +117,50 @@ final class SqlRunner
                 continue;
             }
             $pdo->exec($statement);
+        }
+    }
+
+    /** @param array<int, array<string, mixed>> $history */
+    /** @param list<SqlVersion> $versions */
+    private function validateHistory(array $history, array $versions): void
+    {
+        $catalog = [];
+        foreach ($versions as $version) {
+            $catalog[$version->version] = $version;
+        }
+        foreach ($history as $historyVersion => $record) {
+            if (! isset($catalog[$historyVersion])) {
+                throw new SqlRunnerException('SQL_HISTORY_UNKNOWN_VERSION', 'The SQL history contains an unknown version.');
+            }
+            $status = (string) ($record['status'] ?? '');
+            if (! in_array($status, SqlHistoryStore::STATUSES, true)) {
+                throw new SqlRunnerException('SQL_HISTORY_INVALID_STATUS', 'The SQL history contains an invalid status.');
+            }
+            if ((string) ($record['filename'] ?? '') !== $catalog[$historyVersion]->filename || ! hash_equals($catalog[$historyVersion]->checksum, (string) ($record['checksum'] ?? ''))) {
+                throw new SqlRunnerException('SQL_CHECKSUM_MISMATCH', 'A previously executed SQL file has changed.');
+            }
+            if ($status !== 'pending' && ($record['started_at'] ?? null) === null) {
+                throw new SqlRunnerException('SQL_HISTORY_INVALID_STATE', 'The SQL history contains a record without a start time.');
+            }
+            if (in_array($status, ['applied', 'failed', 'recovery_required'], true) && ($record['completed_at'] ?? null) === null) {
+                throw new SqlRunnerException('SQL_HISTORY_INVALID_STATE', 'The SQL history contains an incomplete terminal record.');
+            }
+            if ($status === 'running' && ($record['completed_at'] ?? null) !== null) {
+                throw new SqlRunnerException('SQL_HISTORY_INVALID_STATE', 'The SQL history contains a running record with a completion time.');
+            }
+        }
+
+        $gap = false;
+        foreach ($versions as $version) {
+            $record = $history[$version->version] ?? null;
+            if (! is_array($record) || ($record['status'] ?? '') !== 'applied') {
+                $gap = true;
+
+                continue;
+            }
+            if ($gap) {
+                throw new SqlRunnerException('SQL_HISTORY_OUT_OF_ORDER', 'The SQL history contains an applied version after an incomplete version.');
+            }
         }
     }
 

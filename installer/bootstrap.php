@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Installer\Database\DatabaseLock;
 use Installer\Database\DatabasePreflight;
 use Installer\Database\PdoConnectionFactory;
+use Installer\Diagnostics\DiagnosticsGate;
 use Installer\Diagnostics\EnvironmentDiagnostics;
 use Installer\Http\InstallerApplication;
 use Installer\Security\AttemptLimiter;
@@ -35,6 +36,8 @@ $config = require __DIR__.'/config.php';
 $paths = new Paths(defined('INSTALLER_PROJECT_ROOT') ? (string) constant('INSTALLER_PROJECT_ROOT') : dirname(__DIR__));
 $marker = new InstallationMarker($paths);
 $catalog = new SqlVersionCatalog($paths);
+$diagnostics = new EnvironmentDiagnostics($paths, $config);
+$diagnosticsGate = new DiagnosticsGate($diagnostics);
 
 return new InstallerApplication(
     $config,
@@ -44,10 +47,11 @@ return new InstallerApplication(
     new SessionManager($paths, (int) $config['session_ttl']),
     new AttemptLimiter($paths, (int) $config['login_window'], (int) $config['login_attempts']),
     new InstallationLock($paths),
-    new EnvironmentDiagnostics($paths, $config),
+    $diagnostics,
+    $diagnosticsGate,
     $marker,
     new PdoConnectionFactory,
     new DatabasePreflight,
     $catalog,
-    new SqlRunner($catalog, new DatabasePreflight, new SqlHistoryStore, new DatabaseLock, $marker),
+    new SqlRunner($catalog, new DatabasePreflight, new SqlHistoryStore, new DatabaseLock, $marker, $diagnosticsGate),
 );

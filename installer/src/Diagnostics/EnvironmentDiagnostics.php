@@ -87,6 +87,9 @@ final class EnvironmentDiagnostics
 
     private function documentRoot(): DiagnosticResult
     {
+        if (PHP_SAPI === 'cli' && ! isset($_SERVER['HTTP_HOST'])) {
+            return $this->result('filesystem.document_root', 'Document Root', 'Document Root واقعی در محیط وب بررسی می‌شود.', 'skipped', 'info', 'این بررسی را از طریق وب اجرا کنید.');
+        }
         $documentRoot = isset($_SERVER['DOCUMENT_ROOT']) ? realpath((string) $_SERVER['DOCUMENT_ROOT']) : false;
         if ($documentRoot === false) {
             return $this->result('filesystem.document_root', 'Document Root', 'Document Root واقعی در محیط وب بررسی می‌شود.', 'skipped', 'info', 'این بررسی را از طریق وب اجرا کنید.');

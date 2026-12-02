@@ -40,6 +40,8 @@ storage/installer/           # خارج از public؛ runtime محلی و produc
 
 در این فاز state فقط وضعیت Diagnostics را ثبت می‌کند و هیچ مسیر موفقی برای اعلام نصب نهایی وجود ندارد. وضعیت‌ها شامل `not_started`، `diagnostics_running`، `diagnostics_failed` و `diagnostics_passed` هستند؛ وضعیت‌های مراحل بعد نیز به‌صورت محافظت‌شده در مدل state رزرو شده‌اند.
 
+مسیرهای اتصال و اجرای SQL فقط پس از `diagnostics_passed` ادامه پیدا می‌کنند. session فقط برای نمایش نتیجه است و منبع تصمیم امنیتی نیست؛ سرور پیش از اتصال و اجرای SQL Diagnostics تازه اجرا می‌کند.
+
 `installed.marker` منبع مستقل تشخیص نصب واقعی است. مقدار `installed` در `state.json` به‌تنهایی اعتبار امنیتی ندارد و نمی‌تواند یک نصب آزمایشی را قفل کند. ایجاد marker فقط برای flow واقعی نصب رزرو شده و در فاز ۳.۱.۱ اجرا نمی‌شود.
 
 ## استقرار ترجیحی

@@ -1,5 +1,24 @@
 # تغییرات
 
+## Unreleased — Phase 3.2.1 SQL Runner Hardening — 2026-12-02
+
+### Security Fixes
+
+- الزام Diagnostics موفق و اجرای مجدد بررسی‌های critical پیش از اتصال و اجرای SQL؛
+- رد نتیجه قابل‌ویرایش session یا فرم مرورگر به‌عنوان مجوز محیط؛
+- تطبیق دقیق schema شامل type، nullable، default، کلیدها، Indexها، Foreign Key و Check Constraint؛
+- رد جدول هم‌نام ناقص یا مغایر بدون حذف یا بازنویسی داده؛
+- اعتبارسنجی status، checksum، نسخه ناشناس، ترتیب و رکوردهای ناقص History؛
+- تبدیل `running` قطع‌شده به `recovery_required` و تفکیک شکست پیش از اجرا با `failed`.
+
+### Tests
+
+- recovery قطع‌شده نسخه‌های ۰۰۰۱، ۰۰۰۲ و ۰۰۰۳ با حفظ داده؛
+- جدول ناقص، type/Index/Foreign Key اشتباه و دیتابیس foreign؛
+- History ناشناس، ناقص و خارج از ترتیب؛
+- اجرای دیتابیس بدون Diagnostics و شکست Diagnostics پس از موفقیت قبلی؛
+- تست lock برای جلوگیری از اجرای هم‌زمان.
+
 ## Unreleased — Phase 3.2 Database Connection and SQL Runner — 2026-12-02
 
 ### Added
