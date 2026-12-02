@@ -36,7 +36,8 @@ jobs:
         run: composer install --prefer-dist --no-interaction --no-progress
 
       - name: Verify required runtime extensions
-        run: php -r 'foreach (["dom", "libxml", "openssl", "sodium", "zip"] as $extension) { if (!extension_loaded($extension)) { fwrite(STDERR, "Missing required extension: {$extension}\n"); exit(1); } }'
+        run: >-
+          php -r 'foreach (["dom", "libxml", "openssl", "sodium", "zip"] as $extension) { if (!extension_loaded($extension)) { fwrite(STDERR, "Missing required extension: {$extension}\n"); exit(1); } }'
 
       - name: Composer security audit
         run: composer audit --locked --no-interaction
@@ -97,7 +98,8 @@ jobs:
         run: composer install --prefer-dist --no-interaction --no-progress
 
       - name: Verify required runtime extensions
-        run: php -r 'foreach (["dom", "libxml", "openssl", "sodium", "zip"] as $extension) { if (!extension_loaded($extension)) { fwrite(STDERR, "Missing required extension: {$extension}\n"); exit(1); } }'
+        run: >-
+          php -r 'foreach (["dom", "libxml", "openssl", "sodium", "zip"] as $extension) { if (!extension_loaded($extension)) { fwrite(STDERR, "Missing required extension: {$extension}\n"); exit(1); } }'
 
       - name: Prepare independent installer database
         env:
