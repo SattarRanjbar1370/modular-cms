@@ -38,20 +38,21 @@ final readonly class ReleaseDiscoveryService
         $fromCache = false;
 
         try {
-            $payload = ! $force ? $this->cache->load($this->provider->cacheKey(), $this->cacheTtlSeconds) : null;
+            $cacheKey = $this->provider->cacheKey($includePrerelease);
+            $payload = ! $force ? $this->cache->load($cacheKey, $this->cacheTtlSeconds) : null;
             if ($payload !== null && isset($payload['releases']) && is_array($payload['releases'])) {
                 try {
                     $releases = array_map(static fn (mixed $release): ReleaseCandidate => ReleaseCandidate::fromArray($release), $payload['releases']);
                     $fromCache = true;
                 } catch (Throwable) {
-                    $this->cache->clear($this->provider->cacheKey());
+                    $this->cache->clear($cacheKey);
                     $releases = $this->provider->releases($includePrerelease);
                 }
             } else {
                 $releases = $this->provider->releases($includePrerelease);
             }
             if (! $fromCache) {
-                $this->cache->store($this->provider->cacheKey(), ['releases' => array_map(static fn (ReleaseCandidate $release): array => $release->toArray(), $releases)]);
+                $this->cache->store($cacheKey, ['releases' => array_map(static fn (ReleaseCandidate $release): array => $release->toArray(), $releases)]);
             }
             $compatible = array_values(array_filter($releases, fn (ReleaseCandidate $release): bool => $release->manifest->isCompatibleWith($this->installed, $this->phpVersion, $this->databaseVersion)));
             if ($compatible === []) {

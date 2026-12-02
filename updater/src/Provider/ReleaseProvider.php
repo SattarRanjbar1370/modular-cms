@@ -9,5 +9,5 @@ interface ReleaseProvider
     /** @return list<ReleaseCandidate> */
     public function releases(bool $includePrerelease = false): array;
 
-    public function cacheKey(): string;
+    public function cacheKey(bool $includePrerelease = false): string;
 }

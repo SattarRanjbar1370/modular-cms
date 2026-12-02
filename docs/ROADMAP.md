@@ -97,7 +97,7 @@
 
 ### فاز ۴.۱ — معماری Updater و مدیریت نسخه‌ها
 
-وضعیت: در حال اجرا؛ فقط قراردادها و کشف امن نسخه.
+وضعیت: تکمیل‌شده؛ قراردادها و کشف امن نسخه.
 
 - منبع واحد نسخه‌های هسته، schema، نصاب، Updater، ماژول و قالب؛
 - Semantic Versioning و جلوگیری از downgrade؛
@@ -107,7 +107,17 @@
 
 ### فاز ۴.۲ — اجرای امن به‌روزرسانی
 
-قفل عملیات، دریافت و اعتبارسنجی کامل بسته، signature verification، staging، backup، migration runner، health check، rollback و recovery. شروع این مرحله فقط با تأیید کاربر مجاز است.
+وضعیت: تکمیل‌شده؛ دریافت و اعتبارسنجی بسته در staging خصوصی، بدون نصب.
+
+- Path Validator مشترک و Protected Path Policy؛
+- دریافت جریانی online از GitHub و مسیر offline مشترک؛
+- Ed25519، Trust Store و قرارداد چرخش کلید؛
+- ZIP hardening، تطبیق کامل Manifest، SHA-256، اندازه و فضای دیسک؛
+- state پایدار، operation lock، cleanup و خروجی `backup_pending`.
+
+### فاز ۴.۳ — اعمال، Backup و Recovery
+
+Backup، staging release، SQL migration runner، health check، apply اتمیک، rollback و recovery عملیاتی. شروع این مرحله فقط با تأیید کاربر مجاز است.
 
 ## فاز ۵ — پنل مدیریت
 

@@ -8,13 +8,14 @@ use InvalidArgumentException;
 
 final class UpdateStateMachine
 {
-    public const STATES = ['idle', 'checking', 'update_available', 'downloading', 'verifying', 'backup_pending', 'ready', 'applying', 'health_check', 'completed', 'failed', 'recovery_required', 'rolled_back'];
+    public const STATES = ['idle', 'checking', 'update_available', 'receiving_upload', 'downloading', 'verifying', 'backup_pending', 'ready', 'applying', 'health_check', 'completed', 'failed', 'recovery_required', 'rolled_back'];
 
     /** @var array<string, list<string>> */
     private const TRANSITIONS = [
-        'idle' => ['checking'],
+        'idle' => ['checking', 'receiving_upload'],
         'checking' => ['idle', 'update_available', 'failed'],
         'update_available' => ['checking', 'downloading', 'idle', 'failed'],
+        'receiving_upload' => ['verifying', 'failed', 'recovery_required'],
         'downloading' => ['verifying', 'failed', 'recovery_required'],
         'verifying' => ['backup_pending', 'failed', 'recovery_required'],
         'backup_pending' => ['ready', 'failed', 'recovery_required'],

@@ -40,6 +40,8 @@ NaCl/libsodium در صورت وجود ترجیح داده می‌شود. روی 
 
 در فاز ۴.۱ فقط discovery و اعتبارسنجی metadata انجام می‌شود. Provider به HTTPS و دامنه‌های allowlist شده محدود است، پاسخ‌ها cache می‌شوند و قطع اینترنت نباید عملکرد سایت را مختل کند. دانلود، استخراج، اجرای کد، backup و apply در این فاز فعال نیستند.
 
+در فاز ۴.۲ دریافت online از assetهای GitHub به‌صورت جریانی و دریافت offline از upload خصوصی به یک موتور مشترک تحویل می‌شوند. Manifest با Ed25519 و Trust Store محلی، سپس ZIP با محدودیت حجم، مسیر، symlink، Zip Slip و checksum بررسی می‌شود. خروجی فقط staging خصوصی با وضعیت `backup_pending` است؛ نصب واقعی، SQL، backup و rollback در فاز ۴.۳ انجام می‌شوند.
+
 ## ترتیب update
 
 ```text

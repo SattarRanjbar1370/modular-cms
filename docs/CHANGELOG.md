@@ -1,5 +1,26 @@
 # تغییرات
 
+## Unreleased — Phase 4.2 Secure Package Acquisition — 2026-12-02
+
+### Added
+
+- دریافت online جریانی از GitHub و دریافت offline با موتور مشترک اعتبارسنجی؛
+- Trust Store محلی و اعتبارسنجی واقعی امضای Ed25519 با Sodium؛
+- ZIP validator برای Zip Slip، ZIP Bomb، symlink، special file، encryption، hardlink، checksum و size؛
+- staging خصوصی، operation lock، state اتمیک و مسیرهای `downloading`، `receiving_upload`، `verifying` و `backup_pending`؛
+- ابزار محلی ساخت package آزمایشی در `updater/bin/generate-test-package.php`.
+
+### Security
+
+- Path Validator قابل استفاده مشترک برای Manifest، ZIP و staging با قواعد portable Windows/Linux؛
+- TLS peer/name verification، redirect محدود به hostهای GitHub و عدم انتقال credential به مقصد redirect؛
+- Protected Path Policy مستقل از Manifest برای `.env`، storage، backup، marker، journal و Trust Store؛
+- عدم نصب، اجرای کد، اجرای SQL، backup یا جایگزینی فایل عملیاتی در این فاز.
+
+### Tests
+
+- تست بسته معتبر online/offline، Ed25519، کلید ناشناخته، فایل دستکاری‌شده، مسیر محافظت‌شده، Zip Slip و staging خصوصی با پاسخ‌های کاملاً محلی.
+
 ## Unreleased — Phase 4.1 Updater Architecture — 2026-12-02
 
 ### Added

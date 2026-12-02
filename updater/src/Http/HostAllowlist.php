@@ -9,7 +9,7 @@ use InvalidArgumentException;
 final readonly class HostAllowlist
 {
     /** @param list<string> $hosts */
-    public function __construct(private array $hosts = ['api.github.com', 'github.com']) {}
+    public function __construct(private array $hosts = ['api.github.com', 'github.com', 'objects.githubusercontent.com']) {}
 
     public function assertAllowed(string $url): void
     {

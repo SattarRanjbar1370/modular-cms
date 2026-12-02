@@ -9,6 +9,7 @@ use Updater\Audit\AuditLogger;
 use Updater\Cache\ReleaseCache;
 use Updater\Discovery\DiscoveryResult;
 use Updater\Discovery\ReleaseDiscoveryService;
+use Updater\Http\DownloadResult;
 use Updater\Http\HostAllowlist;
 use Updater\Http\HttpResponse;
 use Updater\Http\HttpTransport;
@@ -48,7 +49,8 @@ class UpdaterArchitectureTest extends TestCase
         $manifest = ReleaseManifest::fromArray($this->manifest(['version' => '0.3.0']));
 
         $this->assertSame('0.3.0', $manifest->version()->value);
-        $this->assertTrue($manifest->isCompatibleWith(VersionCatalog::fromProjectRoot(dirname(__DIR__, 3)), '8.3.0'));
+        $this->assertTrue($manifest->isCompatibleWith(VersionCatalog::fromProjectRoot(dirname(__DIR__, 3)), '8.3.0', '8.0.35'));
+        $this->assertFalse($manifest->isCompatibleWith(VersionCatalog::fromProjectRoot(dirname(__DIR__, 3)), '8.3.0'));
 
         $this->expectException(ManifestValidationException::class);
         ReleaseManifest::fromArray($this->manifest(['files' => [['path' => '../.env', 'size' => 1, 'sha256' => str_repeat('a', 64)]]]));
@@ -67,7 +69,7 @@ class UpdaterArchitectureTest extends TestCase
 
         $this->assertCount(1, $releases);
         $this->assertSame('0.3.0', $releases[0]->manifest->version()->value);
-        $this->assertSame('github:acme/modular-cms', $provider->cacheKey());
+        $this->assertSame('github:acme/modular-cms:stable', $provider->cacheKey());
         $this->assertCount(1, $transport->requested);
     }
 
@@ -94,7 +96,7 @@ class UpdaterArchitectureTest extends TestCase
         $cache = new MemoryReleaseCache;
         $states = new UpdateStateMachine;
         $audit = new RecordingAuditLogger;
-        $service = new ReleaseDiscoveryService($provider, VersionCatalog::fromProjectRoot(dirname(__DIR__, 3)), $cache, $states, $audit, '8.3.0');
+        $service = new ReleaseDiscoveryService($provider, VersionCatalog::fromProjectRoot(dirname(__DIR__, 3)), $cache, $states, $audit, '8.3.0', '8.0.35');
 
         $first = $service->check();
         $second = $service->check();
@@ -112,17 +114,17 @@ class UpdaterArchitectureTest extends TestCase
     {
         $catalog = VersionCatalog::fromProjectRoot(dirname(__DIR__, 3));
         $downgrade = new FakeReleaseProvider([new ReleaseCandidate('1', 'v0.1.0', false, null, ReleaseManifest::fromArray($this->manifest(['version' => '0.1.0'])))]);
-        $service = new ReleaseDiscoveryService($downgrade, $catalog, new MemoryReleaseCache, new UpdateStateMachine, new RecordingAuditLogger, '8.3.0');
+        $service = new ReleaseDiscoveryService($downgrade, $catalog, new MemoryReleaseCache, new UpdateStateMachine, new RecordingAuditLogger, '8.3.0', '8.0.35');
         $this->assertSame(DiscoveryResult::UP_TO_DATE, $service->check()->status);
 
         $incompatible = new FakeReleaseProvider([new ReleaseCandidate('2', 'v0.3.0', false, null, ReleaseManifest::fromArray($this->manifest(['version' => '0.3.0', 'compatible_source_versions' => ['^9.0.0']])))]);
-        $service = new ReleaseDiscoveryService($incompatible, $catalog, new MemoryReleaseCache, new UpdateStateMachine, new RecordingAuditLogger, '8.3.0');
+        $service = new ReleaseDiscoveryService($incompatible, $catalog, new MemoryReleaseCache, new UpdateStateMachine, new RecordingAuditLogger, '8.3.0', '8.0.35');
         $this->assertSame(DiscoveryResult::INCOMPATIBLE, $service->check()->status);
     }
 
     public function test_provider_failure_is_safe_and_does_not_expose_exception_details(): void
     {
-        $service = new ReleaseDiscoveryService(new FailingReleaseProvider, VersionCatalog::fromProjectRoot(dirname(__DIR__, 3)), new MemoryReleaseCache, new UpdateStateMachine, new RecordingAuditLogger, '8.3.0');
+        $service = new ReleaseDiscoveryService(new FailingReleaseProvider, VersionCatalog::fromProjectRoot(dirname(__DIR__, 3)), new MemoryReleaseCache, new UpdateStateMachine, new RecordingAuditLogger, '8.3.0', '8.0.35');
 
         $result = $service->check();
 
@@ -148,6 +150,8 @@ class UpdaterArchitectureTest extends TestCase
             'version' => '0.3.0',
             'compatible_source_versions' => ['>=0.2.0-dev'],
             'minimum_php' => '8.3.0',
+            'minimum_updater_version' => '4.1.0',
+            'required_php_extensions' => ['openssl', 'sodium'],
             'compatible_database_versions' => ['*'],
             'source_schema_version' => '0.5.0',
             'target_schema_version' => '0.6.0',
@@ -179,6 +183,11 @@ final class FakeHttpTransport implements HttpTransport
 
         return $this->responses[$url];
     }
+
+    public function download(string $url, string $destination, int $maxBytes, ?int $expectedBytes = null, int $connectTimeoutSeconds = 10, int $timeoutSeconds = 300): DownloadResult
+    {
+        throw new RuntimeException('Fake download not configured.');
+    }
 }
 
 final class FakeReleaseProvider implements ReleaseProvider
@@ -193,7 +202,7 @@ final class FakeReleaseProvider implements ReleaseProvider
         return $this->releases;
     }
 
-    public function cacheKey(): string
+    public function cacheKey(bool $includePrerelease = false): string
     {
         return 'fake';
     }
@@ -206,7 +215,7 @@ final class FailingReleaseProvider implements ReleaseProvider
         throw new RuntimeException('network details must not escape');
     }
 
-    public function cacheKey(): string
+    public function cacheKey(bool $includePrerelease = false): string
     {
         return 'failing';
     }
