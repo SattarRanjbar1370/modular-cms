@@ -28,6 +28,7 @@ final class MaintenanceCoordinator
         $databaseLock = null;
         try {
             $databaseLock = $this->acquireDatabaseLock($pdo, $databaseName);
+            $this->assertMarkerBelongsTo($operationId);
             $marker = $this->writeMarker($operationId);
 
             return new MaintenanceLease($handle, $pdo, $databaseLock, $marker);
@@ -43,6 +44,10 @@ final class MaintenanceCoordinator
 
     public function beginWrite(?PDO $pdo = null, ?string $databaseName = null): MaintenanceLease
     {
+        $marker = dirname($this->lockPath).DIRECTORY_SEPARATOR.'maintenance.json';
+        if (is_link($marker) || is_file($marker)) {
+            throw new MaintenanceException('Maintenance mode is active.');
+        }
         $handle = $this->open(LOCK_SH);
         $databaseLock = null;
         try {
@@ -144,5 +149,24 @@ final class MaintenanceCoordinator
         @chmod($marker, 0600);
 
         return $marker;
+    }
+
+    private function assertMarkerBelongsTo(string $operationId): void
+    {
+        $marker = dirname($this->lockPath).DIRECTORY_SEPARATOR.'maintenance.json';
+        if (! file_exists($marker)) {
+            return;
+        }
+        if (is_link($marker) || ! is_file($marker)) {
+            throw new MaintenanceException('The maintenance marker is not a regular file.');
+        }
+        try {
+            $data = json_decode((string) file_get_contents($marker), true, 512, JSON_THROW_ON_ERROR);
+        } catch (Throwable $exception) {
+            throw new MaintenanceException('The maintenance marker is invalid.', 0, $exception);
+        }
+        if (! is_array($data) || ! hash_equals($operationId, (string) ($data['operation_id'] ?? ''))) {
+            throw new MaintenanceException('Another operation requires recovery before a new update can start.');
+        }
     }
 }

@@ -24,18 +24,18 @@ final class SqlRunner
     ) {}
 
     /** @param callable(array<string, mixed>):void|null $progress */
-    public function run(PDO $pdo, DatabaseConfig $config, ?callable $progress = null, int $lockTimeout = 5): SqlRunResult
+    public function run(PDO $pdo, DatabaseConfig $config, ?callable $progress = null, int $lockTimeout = 5, bool $allowInstalledMarker = false, ?SqlVersionCatalog $catalogOverride = null): SqlRunResult
     {
-        if ($this->marker->isInstalled()) {
+        if (! $allowInstalledMarker && $this->marker->isInstalled()) {
             throw new SqlRunnerException('CMS_ALREADY_INSTALLED', 'The CMS installation marker is active.');
         }
         $this->diagnosticsGate->assertReady();
-        $versions = $this->catalog->versions();
+        $versions = ($catalogOverride ?? $this->catalog)->versions();
         if (! $this->databaseLock->acquire($pdo, $config, $lockTimeout)) {
             throw new SqlRunnerException('SQL_LOCK_TIMEOUT', 'Another database operation is already running.');
         }
         try {
-            if ($this->marker->isInstalled()) {
+            if (! $allowInstalledMarker && $this->marker->isInstalled()) {
                 throw new SqlRunnerException('CMS_ALREADY_INSTALLED', 'The CMS installation marker is active.');
             }
             $inspection = $this->preflight->inspect($pdo);

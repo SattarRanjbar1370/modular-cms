@@ -58,7 +58,7 @@ validate -> acquire lock -> backup -> stage -> verify
 
 ## Backup و recovery فاز ۴.۳.۱
 
-پیش از هر عملیات آینده، `UpdaterEnvironmentPreflightFactory` باید با PDO، `DatabasePreflight`، ساختار schema و همه رکوردهای `cms_schema_versions` شواهد معتبر بسازد. state یا Diagnostics مرورگر به‌تنهایی کافی نیست.
+پیش از هر عملیات آینده، `DatabaseUpdateEnvironmentPreflight` باید با PDO، `DatabasePreflight`، ساختار schema و همه رکوردهای `cms_schema_versions` شواهد معتبر بسازد. state یا Diagnostics مرورگر به‌تنهایی کافی نیست.
 
 `BackupService` snapshot فایل‌های ضروری، `.env` موجود، کاتالوگ نسخه و مسیرهای user data را در مسیر خصوصی خارج از Document Root می‌سازد. دیتابیس MySQL با PDO و transaction `REPEATABLE READ` به `database.sql` تبدیل می‌شود؛ `mysqldump`، SSH و Composer لازم نیستند. `manifest.json` اندازه، SHA-256، mode، نسخه و شمارنده جدول/ردیف را ثبت می‌کند.
 

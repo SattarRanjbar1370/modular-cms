@@ -1,5 +1,30 @@
 # تغییرات
 
+## Unreleased — Phase 4.3.2 Update Apply and Rollback — 2026-12-05
+
+### Added
+
+- `UpdateApplyService` برای اجرای مرحله‌ای Apply از `backup_pending/ready` تا `completed` با state پایدار؛
+- نگه‌داری یک قفل عملیات و Maintenance lease مشترک در تمام بازه Backup، جایگزینی فایل، SQL و Health Check؛
+- `FilesystemFileApplier` با بررسی مجدد checksum، جایگزینی اتمیک، حذف کنترل‌شده فایل‌های منسوخ و پشتیبانی از Document Root مستقل `public_html`؛
+- اتصال اجرای migration به `SqlRunner` موجود با کاتالوگ ترکیبی SQL هسته و package؛
+- `DatabaseUpdateEnvironmentPreflight` و `DefaultUpdateHealthChecker` برای Diagnostics، دیتابیس، History، نسخه canonical و بررسی سلامت پس از Apply؛
+- Middleware `maintenance.write` برای هماهنگی مسیرهای نوشتن API و نشست‌های احراز‌شده با Maintenance؛
+- recovery پس از قطع در وضعیت‌های `applying` و `health_check` و حفظ marker در شکست Recovery.
+
+### Security
+
+- رد downgrade یا نسخه تکراری، Manifest/بسته تغییرکرده و SQL History نامعتبر پیش از شروع تغییر؛
+- حفظ `.env`، APP_KEY، storage، رسانه، theme، state و backup خارج از محدوده جایگزینی؛
+- رد Apply هم‌زمان و مسدودسازی نوشتن‌های HTTP هنگام Maintenance با پاسخ کنترل‌شده 503؛
+- حفظ backup معتبر و Maintenance marker در شکست بازیابی برای جلوگیری از ادامه ناامن.
+
+### Tests
+
+- سناریوهای Apply موفق، شکست فایل، شکست SQL، شکست Health و recovery از state قطع‌شده با دیتابیس MySQL ایزوله؛
+- تست حفظ داده دیتابیس، فایل قبلی و APP_KEY، به‌همراه تست مسیر `public_html` در سرویس فایل؛
+- اجرای تست کامل پروژه، Syntax و Pint؛ تست‌های MySQL/ZIP در CI مستقل اجرا می‌شوند.
+
 ## Unreleased — Phase 4.3.1 Backup and Recovery — 2026-12-05
 
 ### Added

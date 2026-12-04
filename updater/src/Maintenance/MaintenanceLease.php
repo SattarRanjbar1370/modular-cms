@@ -19,14 +19,14 @@ final class MaintenanceLease
         private readonly ?string $marker = null,
     ) {}
 
-    public function release(): void
+    public function release(bool $preserveMarker = false): void
     {
         if ($this->released) {
             return;
         }
         $this->released = true;
 
-        if ($this->marker !== null && is_file($this->marker) && ! is_link($this->marker)) {
+        if (! $preserveMarker && $this->marker !== null && is_file($this->marker) && ! is_link($this->marker)) {
             @unlink($this->marker);
         }
         if ($this->pdo instanceof PDO && $this->databaseLock !== null) {

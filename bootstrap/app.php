@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AssignRequestId;
+use App\Http\Middleware\BlockWritesDuringMaintenance;
 use App\Http\Middleware\CheckPermission;
 use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\EnsureOwner;
@@ -26,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'active.user' => EnsureActiveUser::class,
             'recent.auth' => RequireRecentAuthentication::class,
             'operation.limit' => OperationRateLimit::class,
+            'maintenance.write' => BlockWritesDuringMaintenance::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

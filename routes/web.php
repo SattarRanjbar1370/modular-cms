@@ -19,7 +19,7 @@ Route::prefix('auth')->group(function (): void {
     Route::post('/password/forgot', [AuthenticationController::class, 'forgotPassword'])->middleware('throttle:login');
     Route::post('/password/reset', [AuthenticationController::class, 'resetPassword'])->middleware('throttle:login');
 
-    Route::middleware(['auth:web', 'active.user'])->group(function (): void {
+    Route::middleware(['auth:web', 'active.user', 'maintenance.write'])->group(function (): void {
         Route::post('/logout', [AuthenticationController::class, 'logout']);
         Route::get('/me', [AuthenticationController::class, 'me']);
         Route::post('/confirm-password', [AuthenticationController::class, 'confirmPassword']);

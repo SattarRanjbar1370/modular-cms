@@ -37,18 +37,22 @@ final class RecoveryService
         private readonly ?DiskSpaceChecker $disk = null,
     ) {}
 
-    public function restore(string $operationId, PDO $pdo, string $databaseName): RecoveryResult
+    public function restore(string $operationId, PDO $pdo, string $databaseName, ?MaintenanceLease $existingMaintenance = null, bool $lockAlreadyHeld = false): RecoveryResult
     {
         $state = $this->states->load($operationId);
-        if ($state === null || ! in_array($state->status, ['ready', 'recovery_required'], true) || $state->backupPath === null || $state->errorCode === 'backup_incomplete') {
+        if ($state === null || ! in_array($state->status, ['ready', 'applying', 'health_check', 'recovery_required'], true) || $state->backupPath === null || $state->errorCode === 'backup_incomplete') {
             throw new RecoveryException('The operation is not ready for recovery.');
         }
         $this->assertBackupPath($state);
-        $this->lock->acquire();
-        $maintenanceLease = null;
+        $ownsLock = ! $lockAlreadyHeld;
+        if ($ownsLock) {
+            $this->lock->acquire();
+        }
+        $maintenanceLease = $existingMaintenance;
+        $preserveMaintenance = false;
         try {
             $state = $this->states->load($operationId) ?? $state;
-            if (! in_array($state->status, ['ready', 'recovery_required'], true) || $state->backupPath === null || $state->errorCode === 'backup_incomplete') {
+            if (! in_array($state->status, ['ready', 'applying', 'health_check', 'recovery_required'], true) || $state->backupPath === null || $state->errorCode === 'backup_incomplete') {
                 throw new RecoveryException('The operation changed before recovery started.');
             }
             $this->assertBackupPath($state);
@@ -64,11 +68,15 @@ final class RecoveryService
             if (! hash_equals($database['database_id_hash'], hash('sha256', strtolower($databaseName)))) {
                 throw new RecoveryException('The backup does not belong to the requested database.');
             }
-            $maintenanceLease = ($this->maintenance ?? new MaintenanceCoordinator($this->backupRoot.DIRECTORY_SEPARATOR.'maintenance.lock'))->beginRecovery($pdo, $databaseName, $operationId);
+            if (! $maintenanceLease instanceof MaintenanceLease) {
+                $maintenanceLease = ($this->maintenance ?? new MaintenanceCoordinator($this->backupRoot.DIRECTORY_SEPARATOR.'maintenance.lock'))->beginRecovery($pdo, $databaseName, $operationId);
+            }
             ($this->disk ?? new NativeDiskSpaceChecker)->assertAvailable($this->projectRoot, $this->requiredBytes($manifest));
-            if ($state->status === 'ready') {
-                $machine = new UpdateStateMachine('ready');
-                $machine->transition('recovery_required');
+            if ($state->status !== 'recovery_required' || $state->errorCode !== 'recovery_in_progress') {
+                if ($state->status === 'ready') {
+                    $machine = new UpdateStateMachine('ready');
+                    $machine->transition('recovery_required');
+                }
                 $state = $state->withStatus('recovery_required', 'recovery_in_progress');
                 $this->states->save($state);
             }
@@ -81,6 +89,7 @@ final class RecoveryService
 
                 return new RecoveryResult($operationId, 'rolled_back', count($manifest->files()));
             } catch (Throwable $exception) {
+                $preserveMaintenance = true;
                 $failed = $state->withStatus('recovery_required', 'recovery_failed');
                 $this->states->save($failed);
                 $this->audit->record('updater.recovery_failed', ['operation_id' => $operationId, 'status' => 'recovery_required']);
@@ -90,10 +99,12 @@ final class RecoveryService
                 throw new RecoveryException('The recovery operation failed.', 0, $exception);
             }
         } finally {
-            if ($maintenanceLease instanceof MaintenanceLease) {
-                $maintenanceLease->release();
+            if ($maintenanceLease instanceof MaintenanceLease && $existingMaintenance === null) {
+                $maintenanceLease->release($preserveMaintenance);
             }
-            $this->lock->release();
+            if ($ownsLock) {
+                $this->lock->release();
+            }
         }
     }
 

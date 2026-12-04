@@ -24,6 +24,7 @@
 /storage/installer/*.lock
 /storage/installer/*.marker
 /storage/installer/sessions/
+/storage/updater/
 /storage/logs/*
 !/storage/logs/.gitignore
 /backups/

@@ -131,7 +131,15 @@
 
 #### فاز ۴.۳.۲ — اعمال به‌روزرسانی و بازیابی عملیاتی
 
-در انتظار تأیید کاربر. staging release، SQL migration runner، health check اجرای update، apply اتمیک، rollback و recovery عملیاتی در این مرحله انجام می‌شود.
+وضعیت: تکمیل‌شده؛ موتور مستقل Apply، Health Check و Rollback آماده توسعه پنل در مرحله بعد است.
+
+- اعتبارسنجی مجدد package، امضا، نسخه نصب‌شده، Diagnostics و SQL History واقعی پیش از تغییر؛
+- نگه‌داری یک Maintenance lease از ابتدای backup تا پایان Apply یا Rollback و مسدودسازی مسیرهای نوشتن HTTP؛
+- جایگزینی اتمیک فایل‌ها، حذف کنترل‌شده فایل‌های منسوخ و نگاشت `public_html` مستقل؛
+- اجرای SQL نسخه‌دار با Runner موجود و کاتالوگ ترکیبی package، بدون SSH، Composer، Artisan یا Node.js؛
+- Health Check نسخه canonical، دیتابیس و History، ثبت `completed` فقط پس از موفقیت کامل؛
+- Rollback خودکار فایل و MySQL، recovery پایدار پس از قطع عملیات و حفظ Maintenance در شکست بازیابی؛
+- تست‌های ایزوله برای موفقیت، شکست فایل/SQL/Health، قطع عملیات، هم‌زمانی، حفاظت مسیر و حفظ APP_KEY.
 
 ## فاز ۵ — پنل مدیریت
 

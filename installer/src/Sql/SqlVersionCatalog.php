@@ -9,37 +9,58 @@ use Installer\Support\Paths;
 
 final class SqlVersionCatalog
 {
-    public function __construct(private readonly Paths $paths) {}
+    /** @param list<string>|null $directories */
+    public function __construct(private readonly Paths $paths, private readonly ?array $directories = null) {}
+
+    /** @param list<string> $directories */
+    public static function fromDirectories(array $directories): self
+    {
+        if ($directories === []) {
+            throw new SqlCatalogException('SQL_DIRECTORY_UNAVAILABLE', 'No trusted SQL directories were provided.');
+        }
+        foreach ($directories as $directory) {
+            if (! is_string($directory) || trim($directory) === '') {
+                throw new SqlCatalogException('SQL_DIRECTORY_UNAVAILABLE', 'A trusted SQL directory is invalid.');
+            }
+        }
+
+        return new self(new Paths(dirname($directories[0])), array_values($directories));
+    }
 
     /** @return list<SqlVersion> */
     public function versions(): array
     {
-        $directory = $this->paths->projectRoot().DIRECTORY_SEPARATOR.'database'.DIRECTORY_SEPARATOR.'versions';
-        if (! is_dir($directory) || is_link($directory)) {
-            throw new SqlCatalogException('SQL_DIRECTORY_UNAVAILABLE', 'The trusted SQL directory is unavailable.');
-        }
+        $directories = $this->directories ?? [$this->paths->projectRoot().DIRECTORY_SEPARATOR.'database'.DIRECTORY_SEPARATOR.'versions'];
         $versions = [];
-        foreach (new \DirectoryIterator($directory) as $file) {
-            if ($file->isDot() || $file->isDir()) {
-                continue;
+        foreach ($directories as $directory) {
+            if (! is_dir($directory) || is_link($directory)) {
+                throw new SqlCatalogException('SQL_DIRECTORY_UNAVAILABLE', 'The trusted SQL directory is unavailable.');
             }
-            $filename = $file->getFilename();
-            if (strtolower($file->getExtension()) !== 'sql') {
-                continue;
+            foreach (new \DirectoryIterator($directory) as $file) {
+                if ($file->isDot() || $file->isDir()) {
+                    continue;
+                }
+                $filename = $file->getFilename();
+                if (strtolower($file->getExtension()) !== 'sql') {
+                    continue;
+                }
+                if (preg_match('/\A(\d{4})_[a-z0-9][a-z0-9_-]*\.sql\z/', $filename, $matches) !== 1 || $file->isLink()) {
+                    throw new SqlCatalogException('SQL_FILENAME_INVALID', 'A versioned SQL filename is invalid.');
+                }
+                $path = PathGuard::assertWithin($directory, $file->getPathname());
+                $checksum = hash_file('sha256', $path);
+                if ($checksum === false) {
+                    throw new SqlCatalogException('SQL_CHECKSUM_FAILED', 'A versioned SQL checksum could not be calculated.');
+                }
+                $version = (int) $matches[1];
+                if (isset($versions[$version])) {
+                    if ($versions[$version]->filename === $filename && hash_equals($versions[$version]->checksum, $checksum)) {
+                        continue;
+                    }
+                    throw new SqlCatalogException('SQL_VERSION_DUPLICATE', 'A versioned SQL number is duplicated.');
+                }
+                $versions[$version] = new SqlVersion($version, $filename, $path, $checksum);
             }
-            if (preg_match('/\A(\d{4})_[a-z0-9][a-z0-9_-]*\.sql\z/', $filename, $matches) !== 1 || $file->isLink()) {
-                throw new SqlCatalogException('SQL_FILENAME_INVALID', 'A versioned SQL filename is invalid.');
-            }
-            $path = PathGuard::assertWithin($directory, $file->getPathname());
-            $checksum = hash_file('sha256', $path);
-            if ($checksum === false) {
-                throw new SqlCatalogException('SQL_CHECKSUM_FAILED', 'A versioned SQL checksum could not be calculated.');
-            }
-            $version = (int) $matches[1];
-            if (isset($versions[$version])) {
-                throw new SqlCatalogException('SQL_VERSION_DUPLICATE', 'A versioned SQL number is duplicated.');
-            }
-            $versions[$version] = new SqlVersion($version, $filename, $path, $checksum);
         }
         if ($versions === []) {
             throw new SqlCatalogException('SQL_CATALOG_EMPTY', 'No versioned SQL files were found.');

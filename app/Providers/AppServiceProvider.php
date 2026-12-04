@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Updater\Maintenance\MaintenanceCoordinator;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -37,6 +38,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(AuditLogger::class, AuditLogService::class);
         $this->app->singleton(VersionInfo::class, CmsVersionService::class);
         $this->app->singleton(HealthStatus::class, HealthStatusService::class);
+        $this->app->singleton(MaintenanceCoordinator::class, fn (): MaintenanceCoordinator => new MaintenanceCoordinator((string) config('updater.maintenance_path', storage_path('updater/maintenance.lock'))));
     }
 
     public function boot(): void

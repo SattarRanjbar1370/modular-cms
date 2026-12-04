@@ -70,7 +70,9 @@ final readonly class ReleaseManifest
                 if (! is_string($path) || preg_match('/[\x00-\x1F\x7F]/', $path) === 1) {
                     throw new ManifestValidationException("Manifest {$field} contains a non-string value.");
                 }
-                if ($field !== 'database_changes') {
+                if ($field === 'database_changes') {
+                    self::safePath($path);
+                } else {
                     self::safePath($path);
                 }
             }
@@ -125,6 +127,17 @@ final readonly class ReleaseManifest
     public function sourceSchemaVersion(): string
     {
         return (string) $this->data['source_schema_version'];
+    }
+
+    public function targetSchemaVersion(): string
+    {
+        return (string) $this->data['target_schema_version'];
+    }
+
+    /** @return list<string> */
+    public function databaseChanges(): array
+    {
+        return array_values(array_map(static fn (mixed $path): string => PathValidator::relative((string) $path), $this->data['database_changes']));
     }
 
     /** @return array{algorithm: string, key_id: string, value: string} */

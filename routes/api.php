@@ -11,7 +11,7 @@ use App\Http\Controllers\Identity\TokenController;
 use App\Http\Controllers\Identity\UserController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('v1')->middleware(['auth:api', 'throttle:api', 'operation.limit'])->group(function (): void {
+Route::prefix('v1')->middleware(['auth:api', 'throttle:api', 'operation.limit', 'maintenance.write'])->group(function (): void {
     Route::get('/identity/me', [IdentityController::class, 'me']);
 
     Route::post('/users', [UserController::class, 'store'])->middleware('permission:users.create');

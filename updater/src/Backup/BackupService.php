@@ -55,16 +55,19 @@ final class BackupService
         private readonly ?MaintenanceCoordinator $maintenance = null,
     ) {}
 
-    public function create(VerifiedPackage $package, PDO $pdo, string $databaseName): BackupArtifact
+    public function create(VerifiedPackage $package, PDO $pdo, string $databaseName, ?MaintenanceLease $existingMaintenance = null, bool $lockAlreadyHeld = false): BackupArtifact
     {
         $state = $this->states->load($package->operationId);
         if ($state === null || $state->status !== 'backup_pending' || $state->id !== $package->operationId) {
             throw new BackupException('The operation is not ready for backup.');
         }
         $this->ensurePrivateRoot();
-        $this->lock->acquire();
+        $ownsLock = ! $lockAlreadyHeld;
+        if ($ownsLock) {
+            $this->lock->acquire();
+        }
         $temporary = null;
-        $maintenanceLease = null;
+        $maintenanceLease = $existingMaintenance;
         $state = $this->states->load($package->operationId) ?? $state;
         try {
             if ($state->status !== 'backup_pending') {
@@ -72,7 +75,9 @@ final class BackupService
             }
             $this->environmentPreflight->assertCompatible($package->manifest);
             $this->revalidatePackage($package);
-            $maintenanceLease = ($this->maintenance ?? new MaintenanceCoordinator($this->backupRoot.DIRECTORY_SEPARATOR.'maintenance.lock'))->beginBackup($pdo, $databaseName, $package->operationId);
+            if (! $maintenanceLease instanceof MaintenanceLease) {
+                $maintenanceLease = ($this->maintenance ?? new MaintenanceCoordinator($this->backupRoot.DIRECTORY_SEPARATOR.'maintenance.lock'))->beginBackup($pdo, $databaseName, $package->operationId);
+            }
             $fileEstimate = $this->estimateSnapshotBytes($package);
             $this->disk->assertAvailable($this->backupRoot, $this->database->estimateRequiredBytes($pdo, $databaseName, $fileEstimate));
             $temporary = rtrim($this->backupRoot, '\\/').DIRECTORY_SEPARATOR.'.'.$package->operationId.'-'.bin2hex(random_bytes(8)).'.part';
@@ -130,10 +135,12 @@ final class BackupService
             }
             throw new BackupException('The backup operation failed.', 0, $exception);
         } finally {
-            if ($maintenanceLease instanceof MaintenanceLease) {
+            if ($maintenanceLease instanceof MaintenanceLease && $existingMaintenance === null) {
                 $maintenanceLease->release();
             }
-            $this->lock->release();
+            if ($ownsLock) {
+                $this->lock->release();
+            }
         }
     }
 
@@ -171,6 +178,11 @@ final class BackupService
         } finally {
             $this->lock->release();
         }
+    }
+
+    public function revalidate(VerifiedPackage $package): void
+    {
+        $this->revalidatePackage($package);
     }
 
     private function revalidatePackage(VerifiedPackage $package): void
