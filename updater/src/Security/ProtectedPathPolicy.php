@@ -9,19 +9,44 @@ use Updater\Path\PathValidator;
 
 final readonly class ProtectedPathPolicy
 {
-    /** @param list<string> $paths */
-    public function __construct(private array $paths = [
+    /** @var list<string> */
+    private const REQUIRED = [
         '.env',
         '.env.*',
         'storage',
         'public/storage',
+        'public_html/storage',
+        'public_html/uploads',
+        'public_html/media',
         'bootstrap/cache',
         'backups',
         'storage/backups',
         'storage/installer',
         'storage/private',
+        'storage/framework',
+        'storage/logs',
+        'storage/app',
+        'themes',
+        'resources/themes',
         'updater/trust-store.json',
-    ]) {}
+        'updater/state',
+        'updater/operations',
+        'updater/backups',
+        '.git',
+    ];
+
+    /** @param list<string> $paths */
+    public function __construct(array $paths = [])
+    {
+        $merged = array_values(array_unique(array_merge(self::REQUIRED, $paths)));
+        foreach ($merged as $path) {
+            PathValidator::relative(str_ends_with($path, '.*') ? substr($path, 0, -2) : $path);
+        }
+        $this->paths = $merged;
+    }
+
+    /** @var list<string> */
+    private array $paths;
 
     public function assertAllowed(string $path): void
     {

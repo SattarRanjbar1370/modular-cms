@@ -11,6 +11,7 @@ use Installer\Security\SessionManager;
 use Installer\Security\SetupTokenStore;
 use Installer\State\InstallationMarker;
 use Installer\State\InstallationState;
+use Installer\Support\DocumentRootResolver;
 use Installer\Support\JsonFileStore;
 use Installer\Support\Paths;
 use PHPUnit\Framework\TestCase;
@@ -38,6 +39,28 @@ class InstallerStandaloneTest extends TestCase
 
         $this->assertSame(0, $exitCode, $output);
         $this->assertSame('failed', trim($output));
+    }
+
+    public function test_document_root_resolver_accepts_cpanel_public_html_and_rejects_project_root(): void
+    {
+        require_once $this->projectRoot().'/installer/bootstrap.php';
+        $root = $this->temporaryRoot();
+        $projectRoot = $root.'/site';
+        $documentRoot = $root.'/public_html';
+        mkdir($projectRoot, 0750, true);
+        mkdir($documentRoot, 0750, true);
+
+        try {
+            $resolver = new DocumentRootResolver(new Paths($projectRoot));
+            $resolved = $resolver->resolve($documentRoot);
+
+            $this->assertSame(realpath($documentRoot), $resolved);
+            $this->assertTrue($resolver->isSupportedPublicRoot($resolved));
+            $this->expectException(RuntimeException::class);
+            $resolver->resolve($projectRoot);
+        } finally {
+            $this->removeDirectory($root);
+        }
     }
 
     public function test_token_state_and_installation_lock_are_private_and_reusable(): void

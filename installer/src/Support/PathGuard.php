@@ -16,6 +16,11 @@ final class PathGuard
         return $candidate === $base || str_starts_with($candidate, $base.'/');
     }
 
+    public static function normalizeForComparison(string $path): string
+    {
+        return self::normalize($path);
+    }
+
     public static function assertWithin(string $base, string $candidate): string
     {
         if (self::hasSymlinkComponent($base) || self::hasSymlinkComponent($candidate)) {

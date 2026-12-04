@@ -14,6 +14,7 @@ use Updater\Operation\OperationBusyException;
 use Updater\Operation\OperationLock;
 use Updater\Operation\OperationState;
 use Updater\Operation\OperationStateStore;
+use Updater\Path\DocumentRootResolver;
 use Updater\Path\PathValidator;
 use Updater\Provider\ReleaseCandidate;
 use Updater\State\UpdateStateMachine;
@@ -35,6 +36,7 @@ final readonly class PackageAcquisitionService
         private ?string $databaseVersion = null,
         private PackageLimits $limits = new PackageLimits,
         private ?EnvironmentPreflight $environmentPreflight = null,
+        private ?string $documentRoot = null,
     ) {}
 
     public function acquireOnline(ReleaseCandidate $candidate): VerifiedPackage
@@ -205,9 +207,10 @@ final readonly class PackageAcquisitionService
     private function assertPrivateStagingRoot(): void
     {
         PathValidator::assertNoSymlinkComponents($this->stagingRoot);
-        $public = realpath(rtrim($this->projectRoot, '\\/').DIRECTORY_SEPARATOR.'public');
-        if ($public !== false && PathValidator::within($public, $this->stagingRoot)) {
-            throw new PackageAcquisitionException('Updater staging must be outside the public document root.');
+        try {
+            DocumentRootResolver::assertOutside($this->projectRoot, $this->stagingRoot, $this->documentRoot);
+        } catch (\RuntimeException|\InvalidArgumentException $exception) {
+            throw new PackageAcquisitionException('Updater staging must be outside the public document root.', 0, $exception);
         }
         if (! is_dir($this->stagingRoot) && ! @mkdir($this->stagingRoot, 0700, true) && ! is_dir($this->stagingRoot)) {
             throw new PackageAcquisitionException('The private updater staging root cannot be created.');

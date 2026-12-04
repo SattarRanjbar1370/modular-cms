@@ -1,5 +1,30 @@
 # تغییرات
 
+## Unreleased — Phase 4.3.1 Backup and Recovery — 2026-12-05
+
+### Added
+
+- اتصال `EnvironmentPreflight` به preflight واقعی MySQL، قرارداد schema و تاریخچه `cms_schema_versions`؛
+- تشخیص Document Root واقعی برای `public/` و ساختار مستقل cPanel با `public_html/`؛
+- `BackupService` و `PdoDatabaseBackup` برای snapshot خصوصی فایل‌ها و دیتابیس بدون SSH یا `mysqldump`؛
+- Manifest نسخه‌دار backup با operation id، نسخه core/schema، اندازه، mode، SHA-256 و metadata دیتابیس؛
+- `BackupHealthChecker`، `FileRecovery` و `RecoveryService` برای بازیابی فقط از backup معتبر؛
+- وضعیت پایدار `backup_pending -> ready` و `ready -> recovery_required -> rolled_back` با قفل مشترک و recovery پس از قطع عملیات.
+
+### Security
+
+- اعتبارسنجی مجدد package قبل از شروع backup و جلوگیری از کاهش Protected Path Policy؛
+- رد backup ناقص، دستکاری‌شده، دارای symlink/path traversal یا متعلق به operation دیگر؛
+- تطبیق نام دیتابیس با `SELECT DATABASE()` و عدم ثبت dump، APP_KEY یا تنظیمات حساس در log؛
+- جداسازی backup، state و staging از Document Root و پشتیبانی صریح از cPanel `public_html`.
+
+### Tests
+
+- تست MySQL ایزوله برای snapshot و restore دیتابیس و فایل؛
+- تست شکست کمبود فضا، health check و حفظ وضعیت `recovery_required`؛
+- تست اتصال preflight Updater به schema و SQL History واقعی؛
+- اجرای همان تست‌ها در CI با دیتابیس مستقل `modular_cms_backup_test`.
+
 ## Unreleased — Phase 4.2 Secure Package Acquisition — 2026-12-02
 
 ### Added

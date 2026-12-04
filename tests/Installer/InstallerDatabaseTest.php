@@ -10,6 +10,7 @@ use Installer\Database\DatabaseInputException;
 use Installer\Database\DatabaseLock;
 use Installer\Database\DatabasePreflight;
 use Installer\Database\PdoConnectionFactory;
+use Installer\Database\UpdaterEnvironmentPreflightFactory;
 use Installer\Diagnostics\DiagnosticsGate;
 use Installer\Diagnostics\EnvironmentDiagnostics;
 use Installer\Sql\SqlCatalogException;
@@ -23,6 +24,7 @@ use Installer\State\InstallationMarker;
 use Installer\Support\Paths;
 use PDO;
 use PHPUnit\Framework\TestCase;
+use Updater\Version\VersionCatalog;
 
 final class InstallerDatabaseTest extends TestCase
 {
@@ -92,6 +94,24 @@ final class InstallerDatabaseTest extends TestCase
         $rerun = $this->runner()->run($this->pdo, $this->config);
         $this->assertSame('already_applied', $rerun->status);
         $this->assertCount(5, $rerun->versions);
+    }
+
+    public function test_updater_environment_preflight_uses_real_schema_and_sql_history(): void
+    {
+        $this->runner()->run($this->pdo, $this->config);
+
+        $preflight = (new UpdaterEnvironmentPreflightFactory)->fromPdo(
+            $this->pdo,
+            $this->projectRoot(),
+            VersionCatalog::fromProjectRoot($this->projectRoot()),
+        );
+
+        $this->assertSame('0.5.0', $preflight->schemaVersion());
+        $this->assertSame('mysql', $preflight->databaseDriver());
+        $this->assertSame('mysql', $preflight->databaseType());
+        $this->assertNotSame('', $preflight->databaseVersion());
+        $this->assertTrue($preflight->sqlHistoryIsValid());
+        $this->assertTrue($preflight->structureIsValid());
     }
 
     public function test_partial_and_mid_version_execution_resume_without_destructive_rollback(): void

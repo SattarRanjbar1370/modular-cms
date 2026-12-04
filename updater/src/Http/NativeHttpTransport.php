@@ -118,7 +118,7 @@ final readonly class NativeHttpTransport implements HttpTransport
             }
             stream_set_timeout($stream, max(1, $timeoutSeconds));
             [$status, $headers] = $this->headers($http_response_header ?? []);
-            if ($status >= 300 && $status < 400 && isset($headers['location'])) {
+            if (in_array($status, [301, 302, 303, 307, 308], true) && isset($headers['location'])) {
                 fclose($stream);
                 if ($redirect === $this->maxRedirects) {
                     throw new DownloadException('The release asset redirected too many times.');

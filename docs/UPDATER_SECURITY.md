@@ -12,4 +12,9 @@
 - Downgrade به‌صورت پیش‌فرض انتخاب نمی‌شود و release ناسازگار یا فاقد Manifest معتبر رد می‌شود.
 - اگر نسخه واقعی دیتابیس یا SQL history معتبر در دسترس نباشد، package حتی با Manifest ظاهراً سازگار پذیرفته نمی‌شود؛ نسخه Schema باید با `EnvironmentPreflight` و کاتالوگ نصب تطبیق داده شود.
 - در خطای API، timeout، rate limit یا آفلاین‌بودن، سایت و نصاب نباید fail-open یا وارد حالت maintenance شوند.
-- قفل دریافت، signature verification و staging در فاز ۴.۲ فعال‌اند؛ backup، SQL migration، apply، rollback و recovery عملیاتی به فاز ۴.۳ موکول هستند.
+- قفل دریافت، signature verification و staging در فاز ۴.۲ فعال‌اند. در فاز ۴.۳.۱ قفل مشترک Backup/Recovery، preflight واقعی دیتابیس، اعتبارسنجی مجدد package و checksum backup فعال شده‌اند؛ SQL migration، apply و جایگزینی فایل عملیاتی هنوز اجرا نمی‌شوند.
+- نتیجه Diagnostics یا SQL History که از مرورگر، session یا state قابل‌ویرایش آمده باشد برای Backup معتبر نیست؛ `UpdaterEnvironmentPreflightFactory` باید مستقیماً از PDO و کاتالوگ نسخه‌ها شواهد بسازد.
+- Document Root از `DOCUMENT_ROOT` یا ساختارهای شناخته‌شده `public/` و cPanel `public_html/` تشخیص داده می‌شود. مسیر backup، state، staging و فایل‌های حساس باید خارج از آن باشند و symlink یا hardlink پذیرفته نیست.
+- Manifest backup شامل operation id، نسخه core/schema، فایل‌ها، اندازه، mode، SHA-256 و metadata دیتابیس است. قبل از `ready` و قبل از Recovery همه این موارد دوباره بررسی می‌شوند.
+- backup خصوصی است و مسیر آن، dump SQL یا مقدار `.env` نباید در Audit یا پاسخ عمومی ثبت شود. backup ناقص، دستکاری‌شده، متعلق به operation دیگر یا دارای path traversal رد می‌شود.
+- Recovery به دیتابیس مقصدی غیر از دیتابیس اتصال‌شده اجازه اجرا نمی‌دهد؛ در شکست یا قطع فرایند، وضعیت `recovery_required` باقی می‌ماند و داده‌ای برای «ادامه خودکار» حدس زده نمی‌شود.

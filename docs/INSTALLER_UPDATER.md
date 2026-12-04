@@ -40,7 +40,7 @@ NaCl/libsodium در صورت وجود ترجیح داده می‌شود. روی 
 
 در فاز ۴.۱ فقط discovery و اعتبارسنجی metadata انجام می‌شود. Provider به HTTPS و دامنه‌های allowlist شده محدود است، پاسخ‌ها cache می‌شوند و قطع اینترنت نباید عملکرد سایت را مختل کند. دانلود، استخراج، اجرای کد، backup و apply در این فاز فعال نیستند.
 
-در فاز ۴.۲ دریافت online از assetهای GitHub به‌صورت جریانی و دریافت offline از upload خصوصی به یک موتور مشترک تحویل می‌شوند. Manifest با Ed25519 و Trust Store محلی، سپس ZIP با محدودیت حجم، مسیر، symlink، Zip Slip و checksum بررسی می‌شود. خروجی فقط staging خصوصی با وضعیت `backup_pending` است؛ نصب واقعی، SQL، backup و rollback در فاز ۴.۳ انجام می‌شوند.
+در فاز ۴.۲ دریافت online از assetهای GitHub به‌صورت جریانی و دریافت offline از upload خصوصی به یک موتور مشترک تحویل می‌شوند. Manifest با Ed25519 و Trust Store محلی، سپس ZIP با محدودیت حجم، مسیر، symlink، Zip Slip و checksum بررسی می‌شود. خروجی فقط staging خصوصی با وضعیت `backup_pending` است.
 
 ## ترتیب update
 
@@ -56,9 +56,13 @@ validate -> acquire lock -> backup -> stage -> verify
 
 قفل باید در DB یا فایل محافظت‌شده با owner، operation id، created_at، expires_at و heartbeat ذخیره شود. عملیات دوم باید به‌جای اجرای موازی، وضعیت عملیات اول را گزارش کند. lock stale فقط با بررسی مالک و زمان انقضا قابل آزادسازی است.
 
-## Backup و recovery
+## Backup و recovery فاز ۴.۳.۱
 
-قبل از تغییر، snapshot دیتابیس و فهرست فایل‌های درگیر ساخته می‌شود. backup خارج از public root، با checksum و retention نگهداری می‌شود. rollback باید بتواند کد را به release قبلی برگرداند و برای schema فقط از migrationهای reversible یا restore backup استفاده کند.
+پیش از هر عملیات آینده، `UpdaterEnvironmentPreflightFactory` باید با PDO، `DatabasePreflight`، ساختار schema و همه رکوردهای `cms_schema_versions` شواهد معتبر بسازد. state یا Diagnostics مرورگر به‌تنهایی کافی نیست.
+
+`BackupService` snapshot فایل‌های ضروری، `.env` موجود، کاتالوگ نسخه و مسیرهای user data را در مسیر خصوصی خارج از Document Root می‌سازد. دیتابیس MySQL با PDO و transaction `REPEATABLE READ` به `database.sql` تبدیل می‌شود؛ `mysqldump`، SSH و Composer لازم نیستند. `manifest.json` اندازه، SHA-256، mode، نسخه و شمارنده جدول/ردیف را ثبت می‌کند.
+
+وضعیت `backup_pending` فقط پس از تطبیق دوباره package، موفقیت snapshot، نوشتن اتمیک Manifest و health check به `ready` منتقل می‌شود. Recovery فقط backup سالم و متعلق به همان operation را می‌پذیرد و در شکست به `recovery_required` می‌رود. Apply، migration و UI در فازهای بعدی هستند.
 
 ## API خارجی
 

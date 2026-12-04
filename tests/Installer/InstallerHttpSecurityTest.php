@@ -125,6 +125,7 @@ final class InstallerHttpSecurityTest extends TestCase
     public function test_database_routes_require_successful_diagnostics_and_recheck_environment(): void
     {
         $root = $this->temporaryRoot();
+        mkdir($root.'/public', 0750, true);
         $token = 'http-diagnostics-gate-'.bin2hex(random_bytes(8));
         (new SetupTokenStore(new Paths($root)))->writeHash(password_hash($token, PASSWORD_DEFAULT));
 
@@ -146,7 +147,6 @@ final class InstallerHttpSecurityTest extends TestCase
 
             $diagnostics = $this->httpRequest($root, 'POST', '/installer/diagnostics', ['csrf' => $login['session']['csrf']], $login['session_id']);
             $this->assertSame(303, $diagnostics['status']);
-            mkdir($root.'/public', 0750, true);
             mkdir($root.'/public/app', 0750, true);
             $stale = $this->httpRequest($root, 'POST', '/installer/database/run', [
                 'csrf' => $diagnostics['session']['csrf'],
@@ -198,6 +198,7 @@ final class InstallerHttpSecurityTest extends TestCase
         }
 
         $root = $this->temporaryRoot();
+        mkdir($root.'/public', 0750, true);
         $token = 'http-complete-token-'.bin2hex(random_bytes(8));
         $paths = new Paths($root);
         (new SetupTokenStore($paths))->writeHash(password_hash($token, PASSWORD_DEFAULT));

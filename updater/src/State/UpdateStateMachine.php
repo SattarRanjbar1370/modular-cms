@@ -19,7 +19,7 @@ final class UpdateStateMachine
         'downloading' => ['verifying', 'failed', 'recovery_required'],
         'verifying' => ['backup_pending', 'failed', 'recovery_required'],
         'backup_pending' => ['ready', 'failed', 'recovery_required'],
-        'ready' => ['applying', 'failed'],
+        'ready' => ['applying', 'failed', 'recovery_required'],
         'applying' => ['health_check', 'failed', 'recovery_required'],
         'health_check' => ['completed', 'failed', 'recovery_required'],
         'completed' => ['checking'],

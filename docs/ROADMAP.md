@@ -117,7 +117,19 @@
 
 ### فاز ۴.۳ — اعمال، Backup و Recovery
 
-Backup، staging release، SQL migration runner، health check، apply اتمیک، rollback و recovery عملیاتی. شروع این مرحله فقط با تأیید کاربر مجاز است.
+#### فاز ۴.۳.۱ — Backup و Recovery
+
+وضعیت: پیاده‌سازی‌شده؛ snapshot و recovery کنترل‌شده آماده است، اما apply انجام نمی‌شود.
+
+- اتصال preflight Updater به بررسی واقعی MySQL، schema و SQL History؛
+- تشخیص Document Root برای `public/` و ساختار cPanel `public_html/`؛
+- Backup فایل‌های ضروری و MySQL با PDO، Manifest خصوصی و SHA-256؛
+- health check، lock، state پایدار و recovery کنترل‌شده پس از شکست؛
+- تست‌های ایزوله برای موفقیت، دستکاری، کمبود فضا و حفظ داده.
+
+#### فاز ۴.۳.۲ — اعمال به‌روزرسانی و بازیابی عملیاتی
+
+در انتظار تأیید کاربر. staging release، SQL migration runner، health check اجرای update، apply اتمیک، rollback و recovery عملیاتی در این مرحله انجام می‌شود.
 
 ## فاز ۵ — پنل مدیریت
 

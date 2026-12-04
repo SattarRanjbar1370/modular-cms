@@ -1,0 +1,45 @@
+# Backup و Recovery — فاز ۴.۳.۱
+
+## محدوده
+
+این سند قرارداد فعلی snapshot و بازیابی امن Modular CMS را ثبت می‌کند. در این فاز هیچ فایل عملیاتی CMS جایگزین نمی‌شود، SQL migration اجرا نمی‌شود و رابط کاربری یا endpoint عمومی برای Apply ساخته نشده است.
+
+## پیش‌شرط محیط
+
+پیش از شروع backup، package دوباره با `ZipPackageValidator` بررسی می‌شود و `EnvironmentPreflight` باید از اتصال واقعی PDO ساخته شده باشد. این شواهد شامل MySQL، نسخه سرور، ساختار مورد انتظار و تمام رکوردهای معتبر `cms_schema_versions` است. state مرورگر یا Diagnostics cache قابل‌ویرایش منبع معتبر نیست.
+
+## فرمت backup
+
+هر backup در مسیر خصوصی با نام operation ذخیره می‌شود:
+
+```text
+<private-backup-root>/<operation-id>/
+├── manifest.json
+├── database.sql
+└── files/<relative-project-path>
+```
+
+`manifest.json` شامل نسخه فرمت، product id، نسخه core/schema، operation id، زمان UTC، فایل‌ها، mode، اندازه و SHA-256 آن‌ها و metadata دیتابیس است. `database.sql` با header مشخص، اندازه و SHA-256 ثبت می‌شود. backup موقت با پسوند `.part` ساخته و پس از health check با rename اتمیک نهایی می‌شود.
+
+## Snapshot دیتابیس
+
+`PdoDatabaseBackup` فقط PDO MySQL را می‌پذیرد، نام دیتابیس را validate می‌کند و آن را با `SELECT DATABASE()` تطبیق می‌دهد. snapshot در transaction با isolation `REPEATABLE READ` تهیه می‌شود؛ ساختار جدول‌ها با `SHOW CREATE TABLE` و داده‌ها با مقداردهی امن PDO به SQL قابل‌بازیابی تبدیل می‌شوند. استفاده از SSH، `mysqldump` یا اجرای Laravel در زمان backup لازم نیست.
+
+## وضعیت‌ها و شکست
+
+- `backup_pending`: package معتبر است و منتظر snapshot است؛
+- `ready`: snapshot کامل، Manifest اتمیک و health check موفق است؛
+- `recovery_required`: backup ناقص یا شکست‌خورده است و باید کنترل‌شده بررسی شود؛
+- `rolled_back`: Recovery دیتابیس و فایل‌های ثبت‌شده با موفقیت پایان یافته است.
+
+در قطع فرایند، اجرای بعدی `recoverInterrupted` یک backup کامل و معتبر را فقط در صورتی به `ready` برمی‌گرداند که Manifest و operation id تطبیق داشته باشند؛ backup ناقص حذف و وضعیت `recovery_required` نگه داشته می‌شود.
+
+## بازیابی
+
+`RecoveryService` قبل از هر تغییری checksum و pathهای Manifest را بررسی می‌کند، قفل عملیات را می‌گیرد و دیتابیس مقصد را با اتصال جاری تطبیق می‌دهد. سپس SQL backup و فایل‌های snapshotشده را برمی‌گرداند. شکست هر بخش به `recovery_required` ثبت می‌شود؛ چون DDL MySQL کاملاً transaction-safe نیست، سیستم در وضعیت مبهم داده‌ای را حدس نمی‌زند یا پاک‌سازی مخرب انجام نمی‌دهد.
+
+برای بازگردانی دقیق snapshot، `PdoDatabaseRestorer` ابتدا جدول‌های پایهٔ فعلی همان دیتابیس را حذف و سپس SQL کامل backup را اجرا می‌کند؛ بنابراین جدول یا داده‌ای که بعد از snapshot ایجاد شده باقی نمی‌ماند. این کار فقط پس از تطبیق نام دیتابیس، operation و checksum Manifest انجام می‌شود.
+
+## محدودیت‌های این فاز
+
+Apply اتمیک release، migration به‌روزرسانی، health check بعد از نصب، rollback عملیاتی و رابط پنل در فاز ۴.۳.۲ انجام می‌شوند. تست MySQL فقط از دیتابیس آزمایشی مستقل استفاده می‌کند و به `modular_cms_local`، `.env` یا APP_KEY اصلی دست نمی‌زند.

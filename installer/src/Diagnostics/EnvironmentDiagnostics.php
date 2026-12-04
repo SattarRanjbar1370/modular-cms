@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Installer\Diagnostics;
 
-use Installer\Support\PathGuard;
+use Installer\Support\DocumentRootResolver;
 use Installer\Support\Paths;
 use RuntimeException;
 
@@ -90,20 +90,25 @@ final class EnvironmentDiagnostics
         if (PHP_SAPI === 'cli' && ! isset($_SERVER['HTTP_HOST'])) {
             return $this->result('filesystem.document_root', 'Document Root', 'Document Root واقعی در محیط وب بررسی می‌شود.', 'skipped', 'info', 'این بررسی را از طریق وب اجرا کنید.');
         }
-        $documentRoot = isset($_SERVER['DOCUMENT_ROOT']) ? realpath((string) $_SERVER['DOCUMENT_ROOT']) : false;
-        if ($documentRoot === false) {
-            return $this->result('filesystem.document_root', 'Document Root', 'Document Root واقعی در محیط وب بررسی می‌شود.', 'skipped', 'info', 'این بررسی را از طریق وب اجرا کنید.');
+        try {
+            $resolver = new DocumentRootResolver($this->paths);
+            $documentRoot = $resolver->resolve();
+            $supported = $resolver->isSupportedPublicRoot($documentRoot);
+        } catch (RuntimeException) {
+            return $this->result('filesystem.document_root', 'Document Root', 'Document Root واقعی در محیط وب بررسی می‌شود.', 'failed', 'critical', 'Document Root را روی public/ یا public_html/ تنظیم کنید و کد داخلی را خارج از آن نگه دارید.');
         }
-        $privateRoot = $this->paths->projectRoot();
-        $publicRoot = realpath($this->paths->publicRoot()) ?: $this->paths->publicRoot();
-        $safe = PathGuard::isWithin($documentRoot, $publicRoot) && ! PathGuard::isWithin($documentRoot, $privateRoot);
 
-        return $this->result('filesystem.document_root', 'Document Root', 'فقط مسیر public باید در document root قرار داشته باشد.', $safe ? 'passed' : 'failed', 'critical', 'Document Root را روی public/ قرار دهید و کد داخلی را خارج از آن نگه دارید.', ['document_root' => $documentRoot, 'public_root' => $publicRoot]);
+        return $this->result('filesystem.document_root', 'Document Root', 'Document Root واقعی باید public/ یا ساختار مستقل public_html باشد.', $supported ? 'passed' : 'failed', 'critical', 'Document Root را روی public/ یا public_html/ تنظیم کنید و کد داخلی را خارج از آن نگه دارید.', ['document_root' => $documentRoot, 'project_root' => $this->paths->projectRoot()]);
     }
 
     private function publicExposure(): DiagnosticResult
     {
         $public = $this->paths->publicRoot();
+        try {
+            $public = (new DocumentRootResolver($this->paths))->resolve();
+        } catch (RuntimeException) {
+            // The document-root diagnostic reports the primary failure.
+        }
         $sensitive = ['.env', 'app', 'bootstrap', 'config', 'database', 'storage', 'vendor'];
         $exposed = array_values(array_filter($sensitive, static fn (string $path): bool => file_exists($public.DIRECTORY_SEPARATOR.$path) || is_link($public.DIRECTORY_SEPARATOR.$path)));
 

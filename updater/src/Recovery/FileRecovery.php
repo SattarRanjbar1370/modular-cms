@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Updater\Recovery;
+
+use Updater\Backup\BackupManifest;
+use Updater\Path\PathValidator;
+
+final class FileRecovery
+{
+    public function restore(BackupManifest $manifest, string $backupPath, string $projectRoot): void
+    {
+        foreach ($manifest->files() as $file) {
+            $relative = PathValidator::relative($file['path']);
+            $source = rtrim($backupPath, '\\/').DIRECTORY_SEPARATOR.'files'.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relative);
+            PathValidator::assertRegularFile($source);
+            if ((int) filesize($source) !== $file['size'] || ! hash_equals($file['sha256'], strtolower((string) hash_file('sha256', $source)))) {
+                throw new RecoveryException('A file in the backup failed integrity verification.');
+            }
+            $target = rtrim($projectRoot, '\\/').DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relative);
+            PathValidator::assertNoSymlinkComponents($target);
+            if (is_link($target)) {
+                throw new RecoveryException('Recovery cannot replace a symlinked path.');
+            }
+            $parent = dirname($target);
+            if (! is_dir($parent) && ! @mkdir($parent, 0750, true) && ! is_dir($parent)) {
+                throw new RecoveryException('The recovery target directory cannot be created.');
+            }
+            $temporary = $target.'.restore.'.bin2hex(random_bytes(8));
+            $this->copy($source, $temporary);
+            if (! @rename($temporary, $target)) {
+                @unlink($temporary);
+                throw new RecoveryException('A recovered file could not be committed atomically.');
+            }
+            @chmod($target, $file['mode']);
+        }
+    }
+
+    private function copy(string $source, string $target): void
+    {
+        PathValidator::assertNoSymlinkComponents($target);
+        $input = @fopen($source, 'rb');
+        $output = @fopen($target, 'xb');
+        if ($input === false || $output === false) {
+            if (is_resource($input)) {
+                fclose($input);
+            }
+            if (is_resource($output)) {
+                fclose($output);
+            }
+            throw new RecoveryException('A recovered file could not be opened.');
+        }
+        try {
+            while (! feof($input)) {
+                $chunk = fread($input, 8192);
+                if ($chunk === false) {
+                    throw new RecoveryException('A recovered file read was interrupted.');
+                }
+                if ($chunk !== '' && fwrite($output, $chunk) !== strlen($chunk)) {
+                    throw new RecoveryException('A recovered file write was interrupted.');
+                }
+            }
+            fflush($output);
+            @chmod($target, 0600);
+        } finally {
+            fclose($input);
+            fclose($output);
+        }
+    }
+}

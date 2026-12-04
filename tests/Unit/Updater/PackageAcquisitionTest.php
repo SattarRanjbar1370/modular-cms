@@ -177,7 +177,7 @@ class PackageAcquisitionTest extends TestCase
     private function service(array $package, ?string $keyId = null, ?string $databaseVersion = '8.0.35', ?EnvironmentPreflight $preflight = null): PackageAcquisitionService
     {
         $keyId ??= $package['keyId'];
-        $preflight ??= new EnvironmentPreflight('0.5.0', true);
+        $preflight ??= EnvironmentPreflight::fromEvidence('0.5.0', true, '8.0.35');
 
         return new PackageAcquisitionService(new PackageFakeHttpTransport($package['zip']), new ZipPackageValidator(new Ed25519SignatureVerifier(new ArrayTrustStore([new TrustedKey($keyId, 'ed25519', $package['publicKey'])])), new ProtectedPathPolicy, new PackageLimits(10_000_000, 20_000_000, 100, 5_000_000)), new PackageNoopDisk, new FileOperationStateStore($this->root.'/state'), new FileOperationLock($this->root.'/operation.lock'), new PackageAuditLogger, VersionCatalog::fromProjectRoot(dirname(__DIR__, 3)), $this->root.'/staging', dirname(__DIR__, 3), '8.4.0', $databaseVersion, new PackageLimits(10_000_000, 20_000_000, 100, 5_000_000), $preflight);
     }
