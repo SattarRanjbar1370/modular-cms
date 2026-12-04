@@ -7,11 +7,15 @@ use PHPUnit\Framework\TestCase;
 use Updater\Audit\NullAuditLogger;
 use Updater\Backup\BackupException;
 use Updater\Backup\BackupHealthChecker;
+use Updater\Backup\BackupManifest;
 use Updater\Backup\BackupService;
 use Updater\Database\PdoDatabaseBackup;
 use Updater\Database\PdoDatabaseRestorer;
+use Updater\Database\SqlStatementParser;
 use Updater\Disk\DiskSpaceChecker;
 use Updater\Disk\DiskSpaceException;
+use Updater\Maintenance\MaintenanceCoordinator;
+use Updater\Maintenance\MaintenanceException;
 use Updater\Manifest\ReleaseManifest;
 use Updater\Operation\FileOperationLock;
 use Updater\Operation\FileOperationStateStore;
@@ -87,6 +91,102 @@ final class BackupRecoveryTest extends TestCase
         $this->assertSame('before', $this->pdo->query('SELECT name FROM backup_items WHERE id = 1')->fetchColumn());
     }
 
+    public function test_pdo_backup_and_recovery_preserve_relations_null_unicode_and_binary_values(): void
+    {
+        $this->pdo->exec('CREATE TABLE backup_parents (id INT UNSIGNED NOT NULL, label VARCHAR(100) CHARACTER SET utf8mb4 NOT NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+        $this->pdo->exec('CREATE TABLE backup_children (id INT UNSIGNED NOT NULL, parent_id INT UNSIGNED NOT NULL, note TEXT CHARACTER SET utf8mb4 NULL, payload VARBINARY(32) NOT NULL, PRIMARY KEY (id), CONSTRAINT backup_children_parent FOREIGN KEY (parent_id) REFERENCES backup_parents (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+        $this->pdo->prepare('INSERT INTO backup_parents (id, label) VALUES (1, :label)')->execute(['label' => 'سایت آزمایشی']);
+        $this->pdo->prepare('INSERT INTO backup_children (id, parent_id, note, payload) VALUES (1, 1, NULL, :payload)')->execute(['payload' => "\x00\xFF\x10binary"]);
+        $databasePath = $this->root.'/relations.sql';
+        (new PdoDatabaseBackup)->create($this->pdo, $databasePath, $this->databaseName);
+
+        $this->pdo->exec('DELETE FROM backup_children');
+        $this->pdo->exec('DELETE FROM backup_parents');
+        (new PdoDatabaseRestorer)->restore($this->pdo, $databasePath, $this->databaseName);
+
+        $row = $this->pdo->query('SELECT p.label, c.note, HEX(c.payload) AS payload FROM backup_parents p JOIN backup_children c ON c.parent_id = p.id')->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame('سایت آزمایشی', $row['label']);
+        $this->assertNull($row['note']);
+        $this->assertSame('00FF1062696E617279', $row['payload']);
+    }
+
+    public function test_maintenance_mode_blocks_cooperating_file_writes_until_backup_finishes(): void
+    {
+        $coordinator = new MaintenanceCoordinator($this->root.'/maintenance/maintenance.lock');
+        $lease = $coordinator->beginBackup($this->pdo, $this->databaseName, bin2hex(random_bytes(16)));
+        $this->assertFileExists($this->root.'/maintenance/maintenance.json');
+        try {
+            $blocked = false;
+            try {
+                $coordinator->beginWrite();
+            } catch (MaintenanceException) {
+                $blocked = true;
+            }
+            $this->assertTrue($blocked);
+        } finally {
+            $lease->release();
+        }
+        $writeLease = $coordinator->beginWrite();
+        $writeLease->release();
+        $this->assertFileDoesNotExist($this->root.'/maintenance/maintenance.json');
+    }
+
+    public function test_file_recovery_restores_deleted_files_removes_new_files_and_supports_external_public_html(): void
+    {
+        $projectRoot = $this->root.'/private-project';
+        $documentRoot = $this->root.'/public_html';
+        $backupPath = $this->root.'/manual-backup';
+        mkdir($projectRoot.'/app', 0700, true);
+        mkdir($documentRoot.'/uploads', 0700, true);
+        mkdir($backupPath.'/files/app', 0700, true);
+        mkdir($backupPath.'/files/__document_root__/uploads', 0700, true);
+        $old = '<?php return "old";';
+        $public = 'تصویر';
+        file_put_contents($backupPath.'/files/app/Old.php', $old);
+        file_put_contents($backupPath.'/files/__document_root__/uploads/banner.txt', $public);
+        file_put_contents($projectRoot.'/app/New.php', '<?php return "new";');
+        file_put_contents($documentRoot.'/uploads/banner.txt', 'changed');
+        $manifest = BackupManifest::fromArray([
+            'format_version' => 1,
+            'product_id' => 'modular-cms',
+            'core_version' => '0.5.0',
+            'schema_version' => '0.5.0',
+            'operation_id' => bin2hex(random_bytes(16)),
+            'created_at' => gmdate(DATE_ATOM),
+            'files' => [
+                ['path' => 'app/Old.php', 'size' => strlen($old), 'sha256' => hash('sha256', $old), 'mode' => 0600],
+                ['path' => 'uploads/banner.txt', 'size' => strlen($public), 'sha256' => hash('sha256', $public), 'mode' => 0600, 'root' => 'document_root'],
+            ],
+            'removable_files' => [['path' => 'app/New.php', 'size' => strlen('<?php return "new";'), 'sha256' => hash('sha256', '<?php return "new";')]],
+            'database' => ['file' => 'database.sql', 'size' => 1, 'sha256' => hash('sha256', 'x'), 'database_id_hash' => hash('sha256', $this->databaseName), 'table_count' => 0, 'row_count' => 0],
+            'protected_paths' => [],
+        ]);
+        (new FileRecovery)->restore($manifest, $backupPath, $projectRoot, $documentRoot);
+
+        $this->assertSame($old, file_get_contents($projectRoot.'/app/Old.php'));
+        $this->assertSame($public, file_get_contents($documentRoot.'/uploads/banner.txt'));
+        $this->assertFileDoesNotExist($projectRoot.'/app/New.php');
+    }
+
+    public function test_sql_restore_parser_yields_statements_incrementally(): void
+    {
+        $source = $this->root.'/stream.sql';
+        $output = fopen($source, 'wb');
+        fwrite($output, "-- Modular CMS PDO backup format 1\n");
+        for ($index = 0; $index < 2000; $index++) {
+            fwrite($output, 'INSERT INTO `stream_items` (`id`, `value`) VALUES ('.($index + 1).', \'value;'.$index.'\');'."\n");
+        }
+        fclose($output);
+        $input = fopen($source, 'rb');
+        $count = 0;
+        foreach (SqlStatementParser::stream($input) as $statement) {
+            $count++;
+            $this->assertStringContainsString('INSERT INTO', $statement);
+        }
+        fclose($input);
+        $this->assertSame(2000, $count);
+    }
+
     public function test_backup_service_moves_to_ready_only_after_health_and_recovery_restores_files(): void
     {
         $package = $this->createPackage();
@@ -119,6 +219,31 @@ final class BackupRecoveryTest extends TestCase
         $this->assertSame('<?php return "before";', file_get_contents($projectRoot.'/app/Example.php'));
         $this->assertSame('before', $this->pdo->query('SELECT name FROM backup_items WHERE id = 1')->fetchColumn());
         $this->assertFalse($this->tableExists('post_backup_items'));
+
+        $stateStore->save(($stateStore->load($package['operationId']))->withStatus('recovery_required', 'recovery_failed'));
+        file_put_contents($projectRoot.'/app/Example.php', '<?php return "retry";');
+        $this->pdo->exec("UPDATE backup_items SET name = 'retry'");
+        $retry = $recovery->restore($package['operationId'], $this->pdo, $this->databaseName);
+        $this->assertSame('rolled_back', $retry->status);
+        $this->assertSame('<?php return "before";', file_get_contents($projectRoot.'/app/Example.php'));
+        $this->assertSame('before', $this->pdo->query('SELECT name FROM backup_items WHERE id = 1')->fetchColumn());
+    }
+
+    public function test_unsupported_database_views_are_rejected_before_backup_file_creation(): void
+    {
+        $this->pdo->exec('CREATE TABLE backup_view_source (id INT UNSIGNED NOT NULL PRIMARY KEY) ENGINE=InnoDB');
+        $this->pdo->exec('CREATE VIEW backup_view AS SELECT id FROM backup_view_source');
+        $destination = $this->root.'/unsupported.sql';
+        $rejected = false;
+        try {
+            (new PdoDatabaseBackup)->create($this->pdo, $destination, $this->databaseName);
+        } catch (BackupException) {
+            $rejected = true;
+        } finally {
+            $this->pdo->exec('DROP VIEW IF EXISTS backup_view');
+        }
+        $this->assertTrue($rejected);
+        $this->assertFileDoesNotExist($destination);
     }
 
     public function test_backup_failure_is_persisted_as_recovery_required(): void

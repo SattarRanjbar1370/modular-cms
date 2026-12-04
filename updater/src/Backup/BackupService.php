@@ -9,6 +9,8 @@ use Throwable;
 use Updater\Audit\AuditLogger;
 use Updater\Database\PdoDatabaseBackup;
 use Updater\Disk\DiskSpaceChecker;
+use Updater\Maintenance\MaintenanceCoordinator;
+use Updater\Maintenance\MaintenanceLease;
 use Updater\Operation\OperationLock;
 use Updater\Operation\OperationState;
 use Updater\Operation\OperationStateStore;
@@ -50,6 +52,7 @@ final class BackupService
         private readonly string $projectRoot,
         private readonly string $backupRoot,
         private readonly ?string $documentRoot = null,
+        private readonly ?MaintenanceCoordinator $maintenance = null,
     ) {}
 
     public function create(VerifiedPackage $package, PDO $pdo, string $databaseName): BackupArtifact
@@ -61,6 +64,7 @@ final class BackupService
         $this->ensurePrivateRoot();
         $this->lock->acquire();
         $temporary = null;
+        $maintenanceLease = null;
         $state = $this->states->load($package->operationId) ?? $state;
         try {
             if ($state->status !== 'backup_pending') {
@@ -68,12 +72,15 @@ final class BackupService
             }
             $this->environmentPreflight->assertCompatible($package->manifest);
             $this->revalidatePackage($package);
-            $this->disk->assertAvailable($this->backupRoot, max(64 * 1024 * 1024, $package->uncompressedBytes + $package->compressedBytes));
+            $maintenanceLease = ($this->maintenance ?? new MaintenanceCoordinator($this->backupRoot.DIRECTORY_SEPARATOR.'maintenance.lock'))->beginBackup($pdo, $databaseName, $package->operationId);
+            $fileEstimate = $this->estimateSnapshotBytes($package);
+            $this->disk->assertAvailable($this->backupRoot, $this->database->estimateRequiredBytes($pdo, $databaseName, $fileEstimate));
             $temporary = rtrim($this->backupRoot, '\\/').DIRECTORY_SEPARATOR.'.'.$package->operationId.'-'.bin2hex(random_bytes(8)).'.part';
             $this->createDirectory($temporary);
             $state = $state->withBackupPath($temporary);
             $this->states->save($state);
-            $files = $this->snapshotFiles($package, $temporary);
+            $snapshot = $this->snapshotFiles($package, $temporary);
+            $files = $snapshot['files'];
             $databasePath = $temporary.DIRECTORY_SEPARATOR.'database.sql';
             $database = $this->database->create($pdo, $databasePath, $databaseName);
             $manifest = BackupManifest::fromArray([
@@ -88,6 +95,7 @@ final class BackupService
                     'file_count' => $package->fileCount,
                 ],
                 'files' => $files,
+                'removable_files' => $snapshot['removable_files'],
                 'database' => array_merge($database, [
                     'file' => 'database.sql',
                     'database_id_hash' => hash('sha256', strtolower($databaseName)),
@@ -122,6 +130,9 @@ final class BackupService
             }
             throw new BackupException('The backup operation failed.', 0, $exception);
         } finally {
+            if ($maintenanceLease instanceof MaintenanceLease) {
+                $maintenanceLease->release();
+            }
             $this->lock->release();
         }
     }
@@ -182,62 +193,174 @@ final class BackupService
         }
     }
 
-    /** @return list<array{path:string,size:int,sha256:string,mode:int}> */
+    /** @return array{files:list<array{path:string,size:int,sha256:string,mode:int,root:string}>,removable_files:list<array{path:string,size:int,sha256:string,root:string}>} */
     private function snapshotFiles(VerifiedPackage $package, string $backupPath): array
     {
-        $paths = [];
+        $plan = $this->snapshotPlan($package);
+        $entries = [];
+        foreach ($plan['files'] as $item) {
+            $prefix = $item['root'] === 'document_root' ? '__document_root__'.DIRECTORY_SEPARATOR : '';
+            $destination = $backupPath.DIRECTORY_SEPARATOR.'files'.DIRECTORY_SEPARATOR.$prefix.str_replace('/', DIRECTORY_SEPARATOR, $item['path']);
+            $metadata = $this->copyFile($item['source'], $destination);
+            $entries[] = [
+                'path' => $item['path'],
+                'size' => $metadata['size'],
+                'sha256' => $metadata['sha256'],
+                'mode' => $metadata['mode'],
+                'root' => $item['root'],
+            ];
+        }
+        usort($entries, static fn (array $left, array $right): int => strcmp($left['root'].':'.$left['path'], $right['root'].':'.$right['path']));
+
+        return ['files' => $entries, 'removable_files' => $plan['removable_files']];
+    }
+
+    private function estimateSnapshotBytes(VerifiedPackage $package): int
+    {
+        $plan = $this->snapshotPlan($package);
+        $bytes = 0;
+        foreach ($plan['files'] as $item) {
+            $size = @filesize($item['source']);
+            if ($size === false) {
+                throw new BackupException('A file size could not be determined before backup.');
+            }
+            $bytes += (int) $size;
+        }
+
+        return $bytes + (1024 * 1024);
+    }
+
+    /** @return array{files:list<array{source:string,path:string,root:string}>,removable_files:list<array{path:string,size:int,sha256:string,root:string}>} */
+    private function snapshotPlan(VerifiedPackage $package): array
+    {
+        $documentRoot = $this->documentRootForSnapshot();
+        $files = [];
+        $removable = [];
         foreach ($package->manifest->files() as $file) {
-            $paths[$file['path']] = true;
+            $resolved = $this->resolveManagedPath($file['path'], $documentRoot);
+            if ($resolved === null) {
+                $removable[] = [
+                    'path' => $this->documentRelative($file['path']) ?? PathValidator::relative($file['path']),
+                    'size' => $file['size'],
+                    'sha256' => $file['sha256'],
+                    'root' => $this->documentRelative($file['path']) !== null ? 'document_root' : 'project',
+                ];
+
+                continue;
+            }
+            $this->addPlanFile($files, $resolved['source'], $resolved['path'], $resolved['root']);
         }
         foreach (self::FIXED_FILES as $path) {
-            $paths[$path] = true;
+            $resolved = $this->resolveManagedPath($path, $documentRoot);
+            if ($resolved !== null) {
+                $this->addPlanFile($files, $resolved['source'], $resolved['path'], $resolved['root']);
+            }
+        }
+        foreach ($package->manifest->deprecatedFiles() as $path) {
+            $resolved = $this->resolveManagedPath($path, $documentRoot);
+            if ($resolved !== null) {
+                $this->addPlanFile($files, $resolved['source'], $resolved['path'], $resolved['root']);
+            }
         }
         foreach (self::PRESERVED_DIRECTORIES as $directory) {
             $source = rtrim($this->projectRoot, '\\/').DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $directory);
             if (is_dir($source) && ! is_link($source)) {
-                $this->collectFiles($source, $this->projectRoot, $paths);
+                $this->collectFiles($source, PathValidator::relative($directory), 'project', $files);
             }
         }
-        $entries = [];
-        foreach (array_keys($paths) as $relative) {
-            $relative = PathValidator::relative($relative);
-            $source = rtrim($this->projectRoot, '\\/').DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relative);
-            if (! is_file($source)) {
-                continue;
+        if ($documentRoot !== null && ! PathValidator::within($this->projectRoot, $documentRoot)) {
+            foreach (['storage', 'uploads', 'media'] as $directory) {
+                $source = rtrim($documentRoot, '\\/').DIRECTORY_SEPARATOR.$directory;
+                if (is_dir($source) && ! is_link($source)) {
+                    $this->collectFiles($source, $directory, 'document_root', $files);
+                }
             }
-            $this->copyFile($source, $backupPath.DIRECTORY_SEPARATOR.'files'.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relative));
-            $entries[] = [
-                'path' => $relative,
-                'size' => (int) filesize($source),
-                'sha256' => strtolower((string) hash_file('sha256', $source)),
-                'mode' => ((int) fileperms($source)) & 0777,
-            ];
         }
-        usort($entries, static fn (array $left, array $right): int => strcmp($left['path'], $right['path']));
+        usort($removable, static fn (array $left, array $right): int => strcmp($left['root'].':'.$left['path'], $right['root'].':'.$right['path']));
 
-        return $entries;
+        return ['files' => array_values($files), 'removable_files' => $removable];
     }
 
-    /** @param array<string, bool> $paths */
-    private function collectFiles(string $directory, string $root, array &$paths): void
+    /** @param array<string, array{source:string,path:string,root:string}> $files */
+    private function collectFiles(string $directory, string $relativeDirectory, string $root, array &$files): void
     {
         PathValidator::assertNoSymlinkComponents($directory);
         foreach (new \DirectoryIterator($directory) as $entry) {
             if ($entry->isDot() || $entry->isLink()) {
                 continue;
             }
-            $relative = ltrim(str_replace('\\', '/', substr($entry->getPathname(), strlen(rtrim($root, '\\/')))), '/');
+            $relative = PathValidator::relative($relativeDirectory.'/'.$entry->getFilename());
             if ($entry->isDir()) {
-                $this->collectFiles($entry->getPathname(), $root, $paths);
+                $this->collectFiles($entry->getPathname(), $relative, $root, $files);
             } elseif ($entry->isFile()) {
-                $paths[PathValidator::relative($relative)] = true;
+                $this->addPlanFile($files, $entry->getPathname(), $relative, $root);
             }
         }
     }
 
-    private function copyFile(string $source, string $destination): void
+    /** @param array<string, array{source:string,path:string,root:string}> $files */
+    private function addPlanFile(array &$files, string $source, string $relative, string $root): void
     {
         PathValidator::assertRegularFile($source);
+        $relative = PathValidator::relative($relative);
+        $files[$root.':'.PathValidator::key($relative)] = ['source' => $source, 'path' => $relative, 'root' => $root];
+    }
+
+    /** @return array{source:string,path:string,root:string}|null */
+    private function resolveManagedPath(string $relative, string $documentRoot): ?array
+    {
+        $relative = PathValidator::relative($relative);
+        $projectSource = rtrim($this->projectRoot, '\\/').DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relative);
+        if (file_exists($projectSource)) {
+            if (! is_file($projectSource)) {
+                throw new BackupException('A managed backup path is not a regular file.');
+            }
+
+            return ['source' => $projectSource, 'path' => $relative, 'root' => 'project'];
+        }
+        $documentRelative = $this->documentRelative($relative);
+        if ($documentRelative !== null) {
+            $documentSource = rtrim($documentRoot, '\\/').DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $documentRelative);
+            if (file_exists($documentSource)) {
+                if (! is_file($documentSource)) {
+                    throw new BackupException('A document-root backup path is not a regular file.');
+                }
+
+                return ['source' => $documentSource, 'path' => $documentRelative, 'root' => 'document_root'];
+            }
+        }
+
+        return null;
+    }
+
+    private function documentRootForSnapshot(): string
+    {
+        try {
+            return DocumentRootResolver::resolve($this->projectRoot, $this->documentRoot);
+        } catch (Throwable $exception) {
+            throw new BackupException('The real document root could not be determined for backup.', 0, $exception);
+        }
+    }
+
+    private function documentRelative(string $relative): ?string
+    {
+        foreach (['public/', 'public_html/'] as $prefix) {
+            if (str_starts_with($relative, $prefix)) {
+                return PathValidator::relative(substr($relative, strlen($prefix)));
+            }
+        }
+
+        return null;
+    }
+
+    /** @return array{size:int,sha256:string,mode:int} */
+    private function copyFile(string $source, string $destination): array
+    {
+        PathValidator::assertRegularFile($source);
+        $before = @stat($source);
+        if (! is_array($before)) {
+            throw new BackupException('A source file could not be inspected before backup.');
+        }
         PathValidator::assertNoSymlinkComponents($destination);
         $parent = dirname($destination);
         if (! is_dir($parent) && ! @mkdir($parent, 0700, true) && ! is_dir($parent)) {
@@ -264,12 +387,23 @@ final class BackupService
                     throw new BackupException('A file backup write was interrupted.');
                 }
             }
-            fflush($output);
+            if (! fflush($output)) {
+                throw new BackupException('A file backup could not be flushed.');
+            }
             @chmod($destination, 0600);
         } finally {
             fclose($input);
             fclose($output);
         }
+        $after = @stat($source);
+        $size = @filesize($destination);
+        $hash = @hash_file('sha256', $destination);
+        $sourceHash = @hash_file('sha256', $source);
+        if (! is_array($after) || (int) ($before['size'] ?? -1) !== (int) ($after['size'] ?? -2) || (int) ($before['mtime'] ?? -1) !== (int) ($after['mtime'] ?? -2) || $size === false || $hash === false || $sourceHash === false || ! hash_equals(strtolower($hash), strtolower($sourceHash))) {
+            throw new BackupException('A source file changed during backup.');
+        }
+
+        return ['size' => (int) $size, 'sha256' => strtolower($hash), 'mode' => ((int) ($before['mode'] ?? 0600)) & 0777];
     }
 
     private function writeManifest(string $backupPath, BackupManifest $manifest): void

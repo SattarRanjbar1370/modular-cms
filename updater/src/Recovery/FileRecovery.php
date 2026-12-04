@@ -5,20 +5,21 @@ declare(strict_types=1);
 namespace Updater\Recovery;
 
 use Updater\Backup\BackupManifest;
+use Updater\Path\DocumentRootResolver;
 use Updater\Path\PathValidator;
 
 final class FileRecovery
 {
-    public function restore(BackupManifest $manifest, string $backupPath, string $projectRoot): void
+    public function restore(BackupManifest $manifest, string $backupPath, string $projectRoot, ?string $documentRoot = null): void
     {
         foreach ($manifest->files() as $file) {
             $relative = PathValidator::relative($file['path']);
-            $source = rtrim($backupPath, '\\/').DIRECTORY_SEPARATOR.'files'.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relative);
+            $source = $this->storedPath($backupPath, $relative, $file['root']);
             PathValidator::assertRegularFile($source);
             if ((int) filesize($source) !== $file['size'] || ! hash_equals($file['sha256'], strtolower((string) hash_file('sha256', $source)))) {
                 throw new RecoveryException('A file in the backup failed integrity verification.');
             }
-            $target = rtrim($projectRoot, '\\/').DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relative);
+            $target = $this->targetPath($projectRoot, $relative, $file['root'], $documentRoot);
             PathValidator::assertNoSymlinkComponents($target);
             if (is_link($target)) {
                 throw new RecoveryException('Recovery cannot replace a symlinked path.');
@@ -35,6 +36,42 @@ final class FileRecovery
             }
             @chmod($target, $file['mode']);
         }
+        foreach ($manifest->removableFiles() as $file) {
+            $target = $this->targetPath($projectRoot, $file['path'], $file['root'], $documentRoot);
+            if (! file_exists($target)) {
+                continue;
+            }
+            if (is_link($target) || ! is_file($target)) {
+                throw new RecoveryException('A rollback file is not a regular file.');
+            }
+            if ((int) filesize($target) !== $file['size'] || ! hash_equals($file['sha256'], strtolower((string) hash_file('sha256', $target)))) {
+                throw new RecoveryException('A new file changed after the update and cannot be removed safely.');
+            }
+            if (! @unlink($target)) {
+                throw new RecoveryException('A new update file could not be removed safely.');
+            }
+        }
+    }
+
+    private function storedPath(string $backupPath, string $relative, string $root): string
+    {
+        $prefix = $root === 'document_root' ? '__document_root__'.DIRECTORY_SEPARATOR : '';
+
+        return rtrim($backupPath, '\\/').DIRECTORY_SEPARATOR.'files'.DIRECTORY_SEPARATOR.$prefix.str_replace('/', DIRECTORY_SEPARATOR, $relative);
+    }
+
+    private function targetPath(string $projectRoot, string $relative, string $root, ?string $documentRoot): string
+    {
+        if ($root === 'document_root') {
+            if ($documentRoot === null) {
+                throw new RecoveryException('The real document root is required for this backup.');
+            }
+            $base = DocumentRootResolver::resolve($projectRoot, $documentRoot);
+        } else {
+            $base = $projectRoot;
+        }
+
+        return rtrim($base, '\\/').DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, PathValidator::relative($relative));
     }
 
     private function copy(string $source, string $target): void

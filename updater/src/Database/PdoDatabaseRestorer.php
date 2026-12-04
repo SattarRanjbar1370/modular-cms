@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Updater\Database;
 
 use PDO;
-use PDOException;
+use Throwable;
 use Updater\Backup\BackupException;
 use Updater\Path\PathValidator;
 
@@ -21,14 +21,16 @@ final class PdoDatabaseRestorer
         if ($currentDatabase === '' || ! hash_equals(strtolower($databaseName), $currentDatabase)) {
             throw new BackupException('The connected database does not match the recovery database.');
         }
-        $sql = @file_get_contents($source);
-        if (! is_string($sql) || ! str_starts_with($sql, '-- Modular CMS PDO backup format 1')) {
+        $input = @fopen($source, 'rb');
+        if ($input === false) {
+            throw new BackupException('The database backup could not be opened.');
+        }
+        $header = fread($input, 64);
+        if ($header === false || ! str_starts_with($header, '-- Modular CMS PDO backup format 1')) {
+            fclose($input);
             throw new BackupException('The database backup format is invalid.');
         }
-        $statements = SqlStatementParser::split($sql);
-        if ($statements === []) {
-            throw new BackupException('The database backup contains no statements.');
-        }
+        rewind($input);
         $foreignKeysDisabled = false;
         try {
             $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
@@ -36,12 +38,20 @@ final class PdoDatabaseRestorer
             foreach ($this->tables($pdo) as $table) {
                 $pdo->exec('DROP TABLE IF EXISTS '.$this->quoteIdentifier($table));
             }
-            foreach ($statements as $statement) {
+            $statementCount = 0;
+            foreach (SqlStatementParser::stream($input) as $statement) {
                 $pdo->exec($statement);
+                $statementCount++;
+            }
+            if ($statementCount === 0) {
+                throw new BackupException('The database backup contains no statements.');
             }
             $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
             $foreignKeysDisabled = false;
-        } catch (PDOException $exception) {
+        } catch (Throwable $exception) {
+            if ($exception instanceof BackupException) {
+                throw $exception;
+            }
             throw new BackupException('The database recovery failed.', 0, $exception);
         } finally {
             if ($foreignKeysDisabled) {
@@ -51,6 +61,7 @@ final class PdoDatabaseRestorer
                     // The recovery state remains controlled by RecoveryService.
                 }
             }
+            fclose($input);
         }
     }
 

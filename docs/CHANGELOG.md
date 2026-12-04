@@ -10,6 +10,10 @@
 - Manifest نسخه‌دار backup با operation id، نسخه core/schema، اندازه، mode، SHA-256 و metadata دیتابیس؛
 - `BackupHealthChecker`، `FileRecovery` و `RecoveryService` برای بازیابی فقط از backup معتبر؛
 - وضعیت پایدار `backup_pending -> ready` و `ready -> recovery_required -> rolled_back` با قفل مشترک و recovery پس از قطع عملیات.
+- Maintenance انحصاری با file lock و MySQL advisory lock برای جلوگیری از نوشتن هم‌زمان در snapshot؛
+- پردازش تدریجی SQL در Backup/Restore، برآورد فضای واقعی و رد View/Triggerهای پشتیبانی‌نشده؛
+- ثبت `removable_files`، بازیابی مسیر واقعی `public_html` و حذف فایل جدید فقط با تطبیق checksum؛
+- امکان retry امن Recovery پس از قطع عملیات با حفظ APP_KEY و مسیرهای حساس.
 
 ### Security
 
@@ -21,6 +25,7 @@
 ### Tests
 
 - تست MySQL ایزوله برای snapshot و restore دیتابیس و فایل؛
+- تست روابط، NULL، متن فارسی، داده باینری، Maintenance، SQL streaming، فایل‌های حذف‌شده/جدید و public_html مستقل؛
 - تست شکست کمبود فضا، health check و حفظ وضعیت `recovery_required`؛
 - تست اتصال preflight Updater به schema و SQL History واقعی؛
 - اجرای همان تست‌ها در CI با دیتابیس مستقل `modular_cms_backup_test`.

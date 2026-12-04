@@ -8,7 +8,12 @@ use PDO;
 use Throwable;
 use Updater\Audit\AuditLogger;
 use Updater\Backup\BackupHealthChecker;
+use Updater\Backup\BackupManifest;
 use Updater\Database\PdoDatabaseRestorer;
+use Updater\Disk\DiskSpaceChecker;
+use Updater\Disk\NativeDiskSpaceChecker;
+use Updater\Maintenance\MaintenanceCoordinator;
+use Updater\Maintenance\MaintenanceLease;
 use Updater\Operation\OperationLock;
 use Updater\Operation\OperationState;
 use Updater\Operation\OperationStateStore;
@@ -28,19 +33,22 @@ final class RecoveryService
         private readonly string $projectRoot,
         private readonly string $backupRoot,
         private readonly ?string $documentRoot = null,
+        private readonly ?MaintenanceCoordinator $maintenance = null,
+        private readonly ?DiskSpaceChecker $disk = null,
     ) {}
 
     public function restore(string $operationId, PDO $pdo, string $databaseName): RecoveryResult
     {
         $state = $this->states->load($operationId);
-        if ($state === null || $state->status !== 'ready' || $state->backupPath === null) {
+        if ($state === null || ! in_array($state->status, ['ready', 'recovery_required'], true) || $state->backupPath === null || $state->errorCode === 'backup_incomplete') {
             throw new RecoveryException('The operation is not ready for recovery.');
         }
         $this->assertBackupPath($state);
         $this->lock->acquire();
+        $maintenanceLease = null;
         try {
             $state = $this->states->load($operationId) ?? $state;
-            if ($state->status !== 'ready' || $state->backupPath === null) {
+            if (! in_array($state->status, ['ready', 'recovery_required'], true) || $state->backupPath === null || $state->errorCode === 'backup_incomplete') {
                 throw new RecoveryException('The operation changed before recovery started.');
             }
             $this->assertBackupPath($state);
@@ -56,14 +64,17 @@ final class RecoveryService
             if (! hash_equals($database['database_id_hash'], hash('sha256', strtolower($databaseName)))) {
                 throw new RecoveryException('The backup does not belong to the requested database.');
             }
-            $machine = new UpdateStateMachine('ready');
-            $machine->transition('recovery_required');
-            $state = $state->withStatus('recovery_required', null);
-            $this->states->save($state);
+            $maintenanceLease = ($this->maintenance ?? new MaintenanceCoordinator($this->backupRoot.DIRECTORY_SEPARATOR.'maintenance.lock'))->beginRecovery($pdo, $databaseName, $operationId);
+            ($this->disk ?? new NativeDiskSpaceChecker)->assertAvailable($this->projectRoot, $this->requiredBytes($manifest));
+            if ($state->status === 'ready') {
+                $machine = new UpdateStateMachine('ready');
+                $machine->transition('recovery_required');
+                $state = $state->withStatus('recovery_required', 'recovery_in_progress');
+                $this->states->save($state);
+            }
             try {
                 $this->database->restore($pdo, $state->backupPath.DIRECTORY_SEPARATOR.'database.sql', $databaseName);
-                $this->files->restore($manifest, $state->backupPath, $this->projectRoot);
-                $machine->transition('rolled_back');
+                $this->files->restore($manifest, $state->backupPath, $this->projectRoot, $this->documentRoot);
                 $state = $state->withStatus('rolled_back');
                 $this->states->save($state);
                 $this->audit->record('updater.recovery_completed', ['operation_id' => $operationId, 'status' => 'rolled_back', 'file_count' => count($manifest->files())]);
@@ -79,8 +90,21 @@ final class RecoveryService
                 throw new RecoveryException('The recovery operation failed.', 0, $exception);
             }
         } finally {
+            if ($maintenanceLease instanceof MaintenanceLease) {
+                $maintenanceLease->release();
+            }
             $this->lock->release();
         }
+    }
+
+    private function requiredBytes(BackupManifest $manifest): int
+    {
+        $bytes = $manifest->database()['size'];
+        foreach ($manifest->files() as $file) {
+            $bytes += $file['size'];
+        }
+
+        return max(64 * 1024 * 1024, $bytes + (1024 * 1024));
     }
 
     private function assertBackupPath(OperationState $state): void

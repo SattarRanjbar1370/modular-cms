@@ -12,12 +12,21 @@ use Updater\Path\PathValidator;
 
 final class PdoDatabaseBackup
 {
+    public function estimateRequiredBytes(PDO $pdo, string $databaseName, int $fileBytes = 0): int
+    {
+        $this->assertConnection($pdo, $databaseName);
+        $this->supportedTables($pdo);
+        $size = $pdo->query("SELECT COALESCE(SUM(DATA_LENGTH + INDEX_LENGTH), 0) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'")->fetchColumn();
+        $databaseBytes = max(0, (int) $size);
+
+        return max(64 * 1024 * 1024, $fileBytes + ($databaseBytes * 2) + (1024 * 1024));
+    }
+
     /** @return array{size:int,sha256:string,table_count:int,row_count:int} */
     public function create(PDO $pdo, string $destination, string $databaseName): array
     {
-        if (strtolower((string) $pdo->getAttribute(PDO::ATTR_DRIVER_NAME)) !== 'mysql' || preg_match('/\A[A-Za-z0-9_]+\z/', $databaseName) !== 1) {
-            throw new BackupException('A MySQL PDO connection and safe database name are required.');
-        }
+        $this->assertConnection($pdo, $databaseName);
+        $tables = $this->supportedTables($pdo);
         PathValidator::assertNoSymlinkComponents($destination);
         if (is_link($destination) || file_exists($destination)) {
             throw new BackupException('The database backup destination is not available.');
@@ -45,10 +54,7 @@ final class PdoDatabaseBackup
             }
             $transaction = true;
             $this->write($output, "-- Modular CMS PDO backup format 1\nSET FOREIGN_KEY_CHECKS=0;\n");
-            $tables = $pdo->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_NUM);
-            foreach ($tables as $tableRow) {
-                $table = (string) ($tableRow[0] ?? '');
-                $this->assertIdentifier($table);
+            foreach ($tables as $table) {
                 $quotedTable = $this->quoteIdentifier($table);
                 $create = $pdo->query('SHOW CREATE TABLE '.$quotedTable)->fetch(PDO::FETCH_NUM);
                 if (! is_array($create) || ! is_string($create[1] ?? null) || trim($create[1]) === '') {
@@ -67,16 +73,20 @@ final class PdoDatabaseBackup
                 }
                 $statement = $pdo->query('SELECT * FROM '.$quotedTable);
                 $batch = [];
+                $batchBytes = 0;
                 while (($row = $statement->fetch(PDO::FETCH_NUM)) !== false) {
                     $values = [];
                     foreach ($row as $value) {
                         $values[] = $this->quoteValue($pdo, $value);
                     }
-                    $batch[] = '('.implode(',', $values).')';
+                    $rowSql = '('.implode(',', $values).')';
+                    $batch[] = $rowSql;
+                    $batchBytes += strlen($rowSql);
                     $rowCount++;
-                    if (count($batch) >= 100) {
+                    if (count($batch) >= 100 || $batchBytes >= 1024 * 1024) {
                         $this->writeInsert($output, $quotedTable, $columnNames, $batch);
                         $batch = [];
+                        $batchBytes = 0;
                     }
                 }
                 if ($batch !== []) {
@@ -167,5 +177,42 @@ final class PdoDatabaseBackup
         $sql = rtrim($sql);
 
         return str_ends_with($sql, ';') ? $sql : $sql.';';
+    }
+
+    private function assertConnection(PDO $pdo, string $databaseName): void
+    {
+        if (strtolower((string) $pdo->getAttribute(PDO::ATTR_DRIVER_NAME)) !== 'mysql' || preg_match('/\A[A-Za-z0-9_]+\z/', $databaseName) !== 1) {
+            throw new BackupException('A MySQL PDO connection and safe database name are required.');
+        }
+        $currentDatabase = strtolower((string) $pdo->query('SELECT DATABASE()')->fetchColumn());
+        if ($currentDatabase === '' || ! hash_equals(strtolower($databaseName), $currentDatabase)) {
+            throw new BackupException('The connected database does not match the requested backup database.');
+        }
+    }
+
+    /** @return list<string> */
+    private function supportedTables(PDO $pdo): array
+    {
+        try {
+            $rows = $pdo->query('SELECT TABLE_NAME, TABLE_TYPE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME')->fetchAll(PDO::FETCH_NUM);
+            $triggers = $pdo->query('SHOW TRIGGERS')->fetch(PDO::FETCH_NUM);
+        } catch (PDOException $exception) {
+            throw new BackupException('The database contains structures that cannot be inspected safely.', 0, $exception);
+        }
+        if ($triggers !== false) {
+            throw new BackupException('Database triggers are not supported by the portable backup format.');
+        }
+        $tables = [];
+        foreach ($rows as $row) {
+            $table = (string) ($row[0] ?? '');
+            $type = strtoupper((string) ($row[1] ?? ''));
+            if ($type !== 'BASE TABLE') {
+                throw new BackupException('Database views and non-table objects are not supported by the portable backup format.');
+            }
+            $this->assertIdentifier($table);
+            $tables[] = $table;
+        }
+
+        return $tables;
     }
 }

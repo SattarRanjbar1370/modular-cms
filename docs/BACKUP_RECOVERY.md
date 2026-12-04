@@ -19,11 +19,15 @@
 └── files/<relative-project-path>
 ```
 
-`manifest.json` شامل نسخه فرمت، product id، نسخه core/schema، operation id، زمان UTC، فایل‌ها، mode، اندازه و SHA-256 آن‌ها و metadata دیتابیس است. `database.sql` با header مشخص، اندازه و SHA-256 ثبت می‌شود. backup موقت با پسوند `.part` ساخته و پس از health check با rename اتمیک نهایی می‌شود.
+`manifest.json` شامل نسخه فرمت، product id، نسخه core/schema، operation id، زمان UTC، فایل‌ها، mode، ریشه فایل (`project` یا `document_root`)، اندازه و SHA-256 آن‌ها، فهرست `removable_files` برای فایل‌های جدید و metadata دیتابیس است. فایل‌های ریشه مستقل `public_html` در backup با فضای نام `__document_root__` ذخیره می‌شوند. `database.sql` با header مشخص، اندازه و SHA-256 ثبت می‌شود. backup موقت با پسوند `.part` ساخته و پس از health check با rename اتمیک نهایی می‌شود.
+
+پیش از ایجاد فایل موقت، اندازه واقعی فایل‌های قابل snapshot و برآورد فضای دیتابیس بررسی می‌شود. ساختارهای پشتیبانی‌نشده مانند View و Trigger به‌صورت fail-closed رد می‌شوند تا backup ناقص تولید نشود.
+
+در طول snapshot، `MaintenanceCoordinator` یک قفل فایل انحصاری، marker خصوصی و advisory lock MySQL ایجاد می‌کند. مسیرهای نوشتن هماهنگ‌شده باید از `beginWrite` یا `withWrite` استفاده کنند؛ در این حالت نوشتن فایل و دیتابیس تا پایان snapshot رد می‌شود.
 
 ## Snapshot دیتابیس
 
-`PdoDatabaseBackup` فقط PDO MySQL را می‌پذیرد، نام دیتابیس را validate می‌کند و آن را با `SELECT DATABASE()` تطبیق می‌دهد. snapshot در transaction با isolation `REPEATABLE READ` تهیه می‌شود؛ ساختار جدول‌ها با `SHOW CREATE TABLE` و داده‌ها با مقداردهی امن PDO به SQL قابل‌بازیابی تبدیل می‌شوند. استفاده از SSH، `mysqldump` یا اجرای Laravel در زمان backup لازم نیست.
+`PdoDatabaseBackup` فقط PDO MySQL را می‌پذیرد، نام دیتابیس را validate می‌کند و آن را با `SELECT DATABASE()` تطبیق می‌دهد. snapshot در transaction با isolation `REPEATABLE READ` تهیه می‌شود؛ ساختار جدول‌ها با `SHOW CREATE TABLE` و داده‌ها با مقداردهی امن PDO به SQL قابل‌بازیابی تبدیل می‌شوند. ردیف‌ها به‌صورت تدریجی و در batchهای محدود نوشته می‌شوند و مقدار کل dump در حافظه بارگذاری نمی‌شود. استفاده از SSH، `mysqldump` یا اجرای Laravel در زمان backup لازم نیست.
 
 ## وضعیت‌ها و شکست
 
@@ -36,9 +40,9 @@
 
 ## بازیابی
 
-`RecoveryService` قبل از هر تغییری checksum و pathهای Manifest را بررسی می‌کند، قفل عملیات را می‌گیرد و دیتابیس مقصد را با اتصال جاری تطبیق می‌دهد. سپس SQL backup و فایل‌های snapshotشده را برمی‌گرداند. شکست هر بخش به `recovery_required` ثبت می‌شود؛ چون DDL MySQL کاملاً transaction-safe نیست، سیستم در وضعیت مبهم داده‌ای را حدس نمی‌زند یا پاک‌سازی مخرب انجام نمی‌دهد.
+`RecoveryService` قبل از هر تغییری checksum، اندازه، root و pathهای Manifest، فضای موردنیاز و دیتابیس مقصد را بررسی می‌کند، قفل عملیات و Maintenance را می‌گیرد و سپس SQL backup و فایل‌های snapshotشده را برمی‌گرداند. SQL به‌صورت stream پردازش می‌شود. فایل‌های جدید فقط اگر هنوز دقیقاً با checksum ثبت‌شده مطابقت داشته باشند حذف می‌شوند؛ فایل تغییرکرده برای جلوگیری از حذف داده کاربر باعث توقف کنترل‌شده می‌شود. شکست یا قطع هر بخش به `recovery_required` ثبت می‌شود و همان backup معتبر امکان retry امن دارد؛ چون DDL MySQL کاملاً transaction-safe نیست، سیستم در وضعیت مبهم داده‌ای را حدس نمی‌زند یا پاک‌سازی مخرب انجام نمی‌دهد.
 
-برای بازگردانی دقیق snapshot، `PdoDatabaseRestorer` ابتدا جدول‌های پایهٔ فعلی همان دیتابیس را حذف و سپس SQL کامل backup را اجرا می‌کند؛ بنابراین جدول یا داده‌ای که بعد از snapshot ایجاد شده باقی نمی‌ماند. این کار فقط پس از تطبیق نام دیتابیس، operation و checksum Manifest انجام می‌شود.
+برای بازگردانی دقیق snapshot، `PdoDatabaseRestorer` ابتدا جدول‌های پایهٔ فعلی همان دیتابیس را حذف و سپس SQL stream کامل backup را اجرا می‌کند؛ بنابراین جدول یا داده‌ای که بعد از snapshot ایجاد شده باقی نمی‌ماند. این کار فقط پس از تطبیق نام دیتابیس، operation و checksum Manifest انجام می‌شود.
 
 ## محدودیت‌های این فاز
 

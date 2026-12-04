@@ -21,7 +21,7 @@ final class BackupHealthChecker
             throw new BackupException('The backup manifest changed during verification.');
         }
         foreach ($manifest->files() as $file) {
-            $path = $backupPath.DIRECTORY_SEPARATOR.'files'.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $file['path']);
+            $path = $this->storedFilePath($backupPath, $file['path'], $file['root']);
             $this->verifyFile($path, $file['size'], $file['sha256']);
         }
         $database = $manifest->database();
@@ -32,6 +32,13 @@ final class BackupHealthChecker
         }
 
         return $manifest;
+    }
+
+    private function storedFilePath(string $backupPath, string $relative, string $root): string
+    {
+        $prefix = $root === 'document_root' ? '__document_root__'.DIRECTORY_SEPARATOR : '';
+
+        return $backupPath.DIRECTORY_SEPARATOR.'files'.DIRECTORY_SEPARATOR.$prefix.str_replace('/', DIRECTORY_SEPARATOR, $relative);
     }
 
     private function verifyFile(string $path, int $size, string $sha256): void

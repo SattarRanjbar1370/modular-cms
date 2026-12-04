@@ -125,7 +125,9 @@
 - تشخیص Document Root برای `public/` و ساختار cPanel `public_html/`؛
 - Backup فایل‌های ضروری و MySQL با PDO، Manifest خصوصی و SHA-256؛
 - health check، lock، state پایدار و recovery کنترل‌شده پس از شکست؛
-- تست‌های ایزوله برای موفقیت، دستکاری، کمبود فضا و حفظ داده.
+- Maintenance انحصاری فایل/MySQL، برآورد فضای واقعی و رد ساختارهای دیتابیس پشتیبانی‌نشده؛
+- SQL streaming، snapshot مسیر مستقل `public_html` و ثبت `removable_files` برای rollback کنترل‌شده؛
+- retry امن recovery پس از قطع عملیات و تست‌های ایزوله برای روابط، NULL، Unicode، binary، دستکاری، کمبود فضا و هم‌زمانی.
 
 #### فاز ۴.۳.۲ — اعمال به‌روزرسانی و بازیابی عملیاتی
 

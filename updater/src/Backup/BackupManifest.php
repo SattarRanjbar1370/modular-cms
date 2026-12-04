@@ -40,11 +40,11 @@ final readonly class BackupManifest
         }
         $paths = [];
         foreach ($data['files'] as $file) {
-            if (! is_array($file) || ! is_string($file['path'] ?? null) || ! is_int($file['size'] ?? null) || $file['size'] < 0 || ! is_string($file['sha256'] ?? null) || preg_match('/^[a-f0-9]{64}$/i', $file['sha256']) !== 1 || ! is_int($file['mode'] ?? null)) {
+            if (! is_array($file) || ! is_string($file['path'] ?? null) || ! is_int($file['size'] ?? null) || $file['size'] < 0 || ! is_string($file['sha256'] ?? null) || preg_match('/^[a-f0-9]{64}$/i', $file['sha256']) !== 1 || ! is_int($file['mode'] ?? null) || ! self::validRoot($file['root'] ?? 'project')) {
                 throw new BackupException('Backup manifest file metadata is invalid.');
             }
             try {
-                $paths[] = PathValidator::relative($file['path']);
+                $paths[] = (string) ($file['root'] ?? 'project').':'.PathValidator::relative($file['path']);
             } catch (PathValidationException $exception) {
                 throw new BackupException('Backup manifest contains an unsafe path.', 0, $exception);
             }
@@ -53,9 +53,37 @@ final readonly class BackupManifest
             }
         }
         try {
-            PathValidator::unique($paths);
+            foreach (['project', 'document_root'] as $root) {
+                $rootPaths = [];
+                foreach ($paths as $path) {
+                    if (str_starts_with($path, $root.':')) {
+                        $rootPaths[] = substr($path, strlen($root) + 1);
+                    }
+                }
+                if ($rootPaths !== []) {
+                    PathValidator::unique($rootPaths);
+                }
+            }
         } catch (PathValidationException $exception) {
             throw new BackupException('Backup manifest contains duplicate paths.', 0, $exception);
+        }
+        $removable = $data['removable_files'] ?? [];
+        if (! is_array($removable) || ! array_is_list($removable)) {
+            throw new BackupException('Backup manifest removable files are invalid.');
+        }
+        $removablePaths = [];
+        foreach ($removable as $file) {
+            if (! is_array($file) || ! is_string($file['path'] ?? null) || ! is_int($file['size'] ?? null) || $file['size'] < 0 || ! is_string($file['sha256'] ?? null) || preg_match('/^[a-f0-9]{64}$/i', $file['sha256']) !== 1 || ! self::validRoot($file['root'] ?? 'project')) {
+                throw new BackupException('Backup manifest removable file metadata is invalid.');
+            }
+            try {
+                $removablePaths[] = (string) ($file['root'] ?? 'project').':'.PathValidator::relative($file['path']);
+            } catch (PathValidationException $exception) {
+                throw new BackupException('Backup manifest removable file path is unsafe.', 0, $exception);
+            }
+        }
+        if (count(array_unique($removablePaths)) !== count($removablePaths)) {
+            throw new BackupException('Backup manifest contains duplicate removable files.');
         }
         $database = $data['database'];
         if (! is_array($database) || ($database['file'] ?? null) !== 'database.sql' || ! is_int($database['size'] ?? null) || $database['size'] < 1 || ! is_string($database['sha256'] ?? null) || preg_match('/^[a-f0-9]{64}$/i', $database['sha256']) !== 1 || ! is_string($database['database_id_hash'] ?? null) || preg_match('/^[a-f0-9]{64}$/i', $database['database_id_hash']) !== 1 || ! is_int($database['table_count'] ?? null) || $database['table_count'] < 0 || ! is_int($database['row_count'] ?? null) || $database['row_count'] < 0) {
@@ -79,7 +107,7 @@ final readonly class BackupManifest
         return self::fromArray($data);
     }
 
-    /** @return list<array{path:string,size:int,sha256:string,mode:int}> */
+    /** @return list<array{path:string,size:int,sha256:string,mode:int,root:string}> */
     public function files(): array
     {
         return array_map(static fn (array $file): array => [
@@ -87,7 +115,19 @@ final readonly class BackupManifest
             'size' => $file['size'],
             'sha256' => strtolower($file['sha256']),
             'mode' => $file['mode'],
+            'root' => (string) ($file['root'] ?? 'project'),
         ], $this->data['files']);
+    }
+
+    /** @return list<array{path:string,size:int,sha256:string,root:string}> */
+    public function removableFiles(): array
+    {
+        return array_map(static fn (array $file): array => [
+            'path' => PathValidator::relative($file['path']),
+            'size' => $file['size'],
+            'sha256' => strtolower($file['sha256']),
+            'root' => (string) ($file['root'] ?? 'project'),
+        ], $this->data['removable_files'] ?? []);
     }
 
     /** @return array{file:string,size:int,sha256:string,database_id_hash:string,table_count:int,row_count:int} */
@@ -138,5 +178,10 @@ final readonly class BackupManifest
         } catch (JsonException $exception) {
             throw new BackupException('Backup manifest could not be encoded.', 0, $exception);
         }
+    }
+
+    private static function validRoot(mixed $root): bool
+    {
+        return is_string($root) && in_array($root, ['project', 'document_root'], true);
     }
 }
