@@ -8,7 +8,6 @@ use PDO;
 use Throwable;
 use Updater\Audit\AuditLogger;
 use Updater\Backup\BackupArtifact;
-use Updater\Backup\BackupHealthChecker;
 use Updater\Backup\BackupService;
 use Updater\Maintenance\MaintenanceCoordinator;
 use Updater\Maintenance\MaintenanceLease;
@@ -28,7 +27,6 @@ final class UpdateApplyService
         private readonly MaintenanceCoordinator $maintenance,
         private readonly BackupService $backup,
         private readonly RecoveryService $recovery,
-        private readonly BackupHealthChecker $backupHealth,
         private readonly UpdateEnvironmentPreflight $preflight,
         private readonly UpdateFileApplier $files,
         private readonly SchemaUpdateRunner $schema,
@@ -58,19 +56,13 @@ final class UpdateApplyService
             if ($state->status === 'backup_pending') {
                 $artifact = $this->backup->create($package, $pdo, $databaseName, $maintenance, true);
             } else {
-                if ($state->backupPath === null) {
-                    throw new UpdateApplyException('A ready operation has no verified backup.');
-                }
-                $manifest = $this->backupHealth->verify($state->backupPath);
-                if ($manifest->operationId() !== $package->operationId) {
-                    throw new UpdateApplyException('The existing backup belongs to another operation.');
-                }
-                $artifact = new BackupArtifact($package->operationId, $state->backupPath, $manifest);
+                $artifact = $this->backup->refresh($package, $pdo, $databaseName, $maintenance, true);
             }
             $state = $this->states->load($package->operationId) ?? $state;
             $state = $state->withStatus('applying');
             $this->states->save($state);
             $this->files->apply($package);
+            $this->backup->revalidate($package);
             $this->schema->run($pdo, $package);
             $state = $state->withStatus('health_check');
             $this->states->save($state);

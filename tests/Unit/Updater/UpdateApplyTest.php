@@ -170,13 +170,17 @@ final class UpdateApplyTest extends TestCase
         $this->pdo->exec('CREATE TABLE apply_items (id INT UNSIGNED NOT NULL AUTO_INCREMENT, name VARCHAR(100) NOT NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
         $this->pdo->exec("INSERT INTO apply_items (name) VALUES ('before')");
         $states = new FileOperationStateStore($this->root.'/state');
-        $service = $this->service($package, $projectRoot, new NoopSchemaRunner, new FailingHealthChecker, null, $states);
+        $backup = $this->backup($package, $states, $projectRoot);
+        $backup->create($package['verified'], $this->pdo, $this->databaseName);
+        $this->pdo->exec("INSERT INTO apply_items (name) VALUES ('new-user')");
+        $service = $this->service($package, $projectRoot, new NoopSchemaRunner, new FailingHealthChecker, null, $states, $backup);
 
         $result = $service->apply($package['verified'], $this->pdo, $this->databaseName);
 
         $this->assertSame('rolled_back', $result->status);
         $this->assertSame('rolled_back', $states->load($package['operationId'])?->status);
         $this->assertSame('<?php return "before";', file_get_contents($projectRoot.'/app/Example.php'));
+        $this->assertSame(['before', 'new-user'], $this->pdo->query('SELECT name FROM apply_items ORDER BY id')->fetchAll(PDO::FETCH_COLUMN));
     }
 
     public function test_interrupted_apply_can_be_recovered_from_persisted_state(): void
@@ -223,7 +227,7 @@ final class UpdateApplyTest extends TestCase
         $backup ??= $this->backup($package, $states, $projectRoot);
         $recovery = new RecoveryService($states, new FileOperationLock($this->root.'/recovery-'.bin2hex(random_bytes(3)).'.lock'), new NullAuditLogger, new BackupHealthChecker, new PdoDatabaseRestorer, new FileRecovery, $projectRoot, $projectRoot.'/backups-private');
 
-        return new UpdateApplyService($states, new FileOperationLock($this->root.'/apply-'.bin2hex(random_bytes(3)).'.lock'), new NullAuditLogger, new MaintenanceCoordinator($this->root.'/maintenance-'.bin2hex(random_bytes(3)).'.lock'), $backup, $recovery, new BackupHealthChecker, new AlwaysReadyPreflight, $files ?? new FilesystemFileApplier($projectRoot), $schema, $health);
+        return new UpdateApplyService($states, new FileOperationLock($this->root.'/apply-'.bin2hex(random_bytes(3)).'.lock'), new NullAuditLogger, new MaintenanceCoordinator($this->root.'/maintenance-'.bin2hex(random_bytes(3)).'.lock'), $backup, $recovery, new AlwaysReadyPreflight, $files ?? new FilesystemFileApplier($projectRoot), $schema, $health);
     }
 
     /** @param array{verified:VerifiedPackage,operationId:string,zip:string} $package */

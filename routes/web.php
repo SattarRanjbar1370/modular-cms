@@ -13,13 +13,13 @@ Route::get('/', function (VersionInfo $version) {
 Route::get('/posts/{slug}', [PublicContentController::class, 'post'])->where('slug', '[^/]+');
 Route::get('/pages/{slug}', [PublicContentController::class, 'page'])->where('slug', '[^/]+');
 
-Route::prefix('auth')->group(function (): void {
+Route::prefix('auth')->middleware('maintenance.write')->group(function (): void {
     Route::post('/login', [AuthenticationController::class, 'login']);
     Route::post('/2fa/verify', [AuthenticationController::class, 'verifyTwoFactor'])->middleware('throttle:login');
     Route::post('/password/forgot', [AuthenticationController::class, 'forgotPassword'])->middleware('throttle:login');
     Route::post('/password/reset', [AuthenticationController::class, 'resetPassword'])->middleware('throttle:login');
 
-    Route::middleware(['auth:web', 'active.user', 'maintenance.write'])->group(function (): void {
+    Route::middleware(['auth:web', 'active.user'])->group(function (): void {
         Route::post('/logout', [AuthenticationController::class, 'logout']);
         Route::get('/me', [AuthenticationController::class, 'me']);
         Route::post('/confirm-password', [AuthenticationController::class, 'confirmPassword']);

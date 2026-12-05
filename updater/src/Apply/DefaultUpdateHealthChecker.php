@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Updater\Apply;
 
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Contracts\Foundation\Application;
 use Installer\Database\DatabasePreflight;
 use Installer\Sql\SqlVersionCatalog;
 use PDO;
@@ -58,14 +60,32 @@ final class DefaultUpdateHealthChecker implements UpdateHealthChecker
                 throw new UpdateApplyException('The post-update SQL history contains unknown or extra records.');
             }
             if ($this->requireApplicationFiles) {
-                foreach (['vendor/autoload.php', 'bootstrap/app.php', 'config/version.php'] as $path) {
-                    PathValidator::assertRegularFile(rtrim($this->projectRoot, '\\/').DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $path));
-                }
+                $this->assertApplicationBoots();
             }
         } catch (UpdateApplyException $exception) {
             throw $exception;
         } catch (Throwable $exception) {
             throw new UpdateApplyException('The post-update health check failed.', 0, $exception);
+        }
+    }
+
+    private function assertApplicationBoots(): void
+    {
+        $autoload = rtrim($this->projectRoot, '\\/').DIRECTORY_SEPARATOR.'vendor'.DIRECTORY_SEPARATOR.'autoload.php';
+        $bootstrap = rtrim($this->projectRoot, '\\/').DIRECTORY_SEPARATOR.'bootstrap'.DIRECTORY_SEPARATOR.'app.php';
+        PathValidator::assertRegularFile($autoload);
+        PathValidator::assertRegularFile($bootstrap);
+        try {
+            require_once $autoload;
+            $application = require $bootstrap;
+            if (! $application instanceof Application) {
+                throw new UpdateApplyException('The Laravel application bootstrap returned an invalid application.');
+            }
+            $application->make(Kernel::class)->bootstrap();
+        } catch (UpdateApplyException $exception) {
+            throw $exception;
+        } catch (Throwable $exception) {
+            throw new UpdateApplyException('The Laravel application could not boot after the update.', 0, $exception);
         }
     }
 }

@@ -4,6 +4,8 @@ namespace App\Console\Commands;
 
 use App\Services\ContentService;
 use Illuminate\Console\Command;
+use Updater\Maintenance\MaintenanceCoordinator;
+use Updater\Maintenance\MaintenanceException;
 
 class PublishScheduledContent extends Command
 {
@@ -11,9 +13,20 @@ class PublishScheduledContent extends Command
 
     protected $description = 'Publish scheduled posts and pages atomically.';
 
-    public function handle(ContentService $content): int
+    public function handle(ContentService $content, MaintenanceCoordinator $maintenance): int
     {
-        $published = $content->publishScheduled(max(1, (int) $this->option('limit')));
+        try {
+            $lease = $maintenance->beginWrite();
+        } catch (MaintenanceException) {
+            $this->warn('The CMS is temporarily unavailable for maintenance.');
+
+            return self::FAILURE;
+        }
+        try {
+            $published = $content->publishScheduled(max(1, (int) $this->option('limit')));
+        } finally {
+            $lease->release();
+        }
         $this->info("Published {$published} scheduled content item(s).");
 
         return self::SUCCESS;

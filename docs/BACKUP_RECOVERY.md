@@ -25,6 +25,8 @@
 
 در طول snapshot، `MaintenanceCoordinator` یک قفل فایل انحصاری، marker خصوصی و advisory lock MySQL ایجاد می‌کند. مسیرهای نوشتن هماهنگ‌شده باید از `beginWrite` یا `withWrite` استفاده کنند؛ در این حالت نوشتن فایل و دیتابیس تا پایان snapshot رد می‌شود.
 
+اگر عملیات قبلاً به `ready` رسیده باشد، snapshot قبلی برای Apply قابل استفاده مستقیم نیست. پیش از هر تغییر، در همان Maintenance lease، صحت آن بررسی و حذف می‌شود و snapshot تازه از داده فعلی ساخته می‌شود؛ در نتیجه داده‌ای که بعداً توسط کاربر ثبت شده در Rollback از بین نمی‌رود.
+
 ## Snapshot دیتابیس
 
 `PdoDatabaseBackup` فقط PDO MySQL را می‌پذیرد، نام دیتابیس را validate می‌کند و آن را با `SELECT DATABASE()` تطبیق می‌دهد. snapshot در transaction با isolation `REPEATABLE READ` تهیه می‌شود؛ ساختار جدول‌ها با `SHOW CREATE TABLE` و داده‌ها با مقداردهی امن PDO به SQL قابل‌بازیابی تبدیل می‌شوند. ردیف‌ها به‌صورت تدریجی و در batchهای محدود نوشته می‌شوند و مقدار کل dump در حافظه بارگذاری نمی‌شود. استفاده از SSH، `mysqldump` یا اجرای Laravel در زمان backup لازم نیست.
@@ -41,6 +43,8 @@
 ## بازیابی
 
 `RecoveryService` قبل از هر تغییری checksum، اندازه، root و pathهای Manifest، فضای موردنیاز و دیتابیس مقصد را بررسی می‌کند، قفل عملیات و Maintenance را می‌گیرد و سپس SQL backup و فایل‌های snapshotشده را برمی‌گرداند. SQL به‌صورت stream پردازش می‌شود. فایل‌های جدید فقط اگر هنوز دقیقاً با checksum ثبت‌شده مطابقت داشته باشند حذف می‌شوند؛ فایل تغییرکرده برای جلوگیری از حذف داده کاربر باعث توقف کنترل‌شده می‌شود. شکست یا قطع هر بخش به `recovery_required` ثبت می‌شود و همان backup معتبر امکان retry امن دارد؛ چون DDL MySQL کاملاً transaction-safe نیست، سیستم در وضعیت مبهم داده‌ای را حدس نمی‌زند یا پاک‌سازی مخرب انجام نمی‌دهد.
+
+پیش از اجرای SQL package، Manifest و فایل‌های staging دوباره با امضای انتشار و checksum اعتبارسنجی می‌شوند. پس از جایگزینی و اجرای SQL، Health Check علاوه بر دیتابیس، نسخه canonical و SQL History، bootstrap واقعی Laravel را نیز اجرا می‌کند.
 
 برای بازگردانی دقیق snapshot، `PdoDatabaseRestorer` ابتدا جدول‌های پایهٔ فعلی همان دیتابیس را حذف و سپس SQL stream کامل backup را اجرا می‌کند؛ بنابراین جدول یا داده‌ای که بعد از snapshot ایجاد شده باقی نمی‌ماند. این کار فقط پس از تطبیق نام دیتابیس، operation و checksum Manifest انجام می‌شود.
 

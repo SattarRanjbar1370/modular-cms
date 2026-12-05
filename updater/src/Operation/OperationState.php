@@ -39,6 +39,11 @@ final readonly class OperationState
         return new self($this->id, $this->mode, $this->status, $this->createdAt, gmdate(DATE_ATOM), $this->stagingPath, $this->packagePath, $this->errorCode, $backupPath);
     }
 
+    public function withoutBackupPath(): self
+    {
+        return new self($this->id, $this->mode, $this->status, $this->createdAt, gmdate(DATE_ATOM), $this->stagingPath, $this->packagePath, $this->errorCode, null);
+    }
+
     /** @return array<string, mixed> */
     public function toArray(): array
     {

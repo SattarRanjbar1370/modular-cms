@@ -1,8 +1,8 @@
-# معماری Updater — فازهای ۴.۱ تا ۴.۳.۲
+# معماری Updater — فازهای ۴.۱ تا ۴.۴
 
 ## محدوده فعلی
 
-پوشه `updater/` یک bootstrap و autoloader مستقل از Laravel دارد. فاز ۴.۲ دریافت online/offline، اعتبارسنجی Ed25519 و ZIP و staging خصوصی را اضافه می‌کند. فاز ۴.۳.۱ پشتیبان‌گیری و بازیابی کنترل‌شده و فاز ۴.۳.۲ اجرای Apply، Migration، Health Check و Rollback را تکمیل می‌کنند.
+پوشه `updater/` یک bootstrap و autoloader مستقل از Laravel دارد. فاز ۴.۲ دریافت online/offline، اعتبارسنجی Ed25519 و ZIP و staging خصوصی را اضافه می‌کند. فاز ۴.۳.۱ پشتیبان‌گیری و بازیابی کنترل‌شده و فاز ۴.۳.۲ اجرای Apply، Migration، Health Check و Rollback را تکمیل می‌کنند. فاز ۴.۴ پذیرش نهایی و سخت‌سازی همین مسیر را می‌بندد.
 
 ## اجزا
 
@@ -27,10 +27,12 @@
 - `BackupHealthChecker`: بررسی مجدد Manifest، اندازه و checksum همه فایل‌ها و header فرمت SQL پیش از آماده اعلام‌کردن backup.
 - `RecoveryService`، `FileRecovery` و `PdoDatabaseRestorer`: بازیابی فقط از backup معتبر، با lock مشترک و ثبت وضعیت `recovery_required` در صورت شکست.
 - `UpdateApplyService`: نگه‌داری یک‌پارچه operation lock و Maintenance از آغاز backup تا پایان Apply یا Rollback؛
+- نوسازی backup در حالت `ready` پیش از Apply برای جلوگیری از Rollback با snapshot قدیمی؛
 - `FilesystemFileApplier`: بررسی مجدد اندازه/checksum، جایگزینی اتمیک فایل، حذف کنترل‌شده فایل‌های منسوخ و نگاشت `public_html`؛
 - `InstallerSchemaUpdateRunner`: اجرای SQL نسخه‌دار موجود با کاتالوگ ترکیبی هسته و package، بدون SSH، Composer یا Artisan؛
 - `DatabaseUpdateEnvironmentPreflight` و `DefaultUpdateHealthChecker`: Diagnostics، اتصال واقعی، ساختار/History و نسخه canonical را پیش و پس از Apply اعتبارسنجی می‌کنند؛
 - `BlockWritesDuringMaintenance`: مسیرهای نوشتن HTTP را با همان Maintenance lock هماهنگ می‌کند و در زمان Apply پاسخ 503 کنترل‌شده می‌دهد.
+- Health Check نهایی با bootstrap واقعی Laravel و Kernel کنسول، علاوه بر بررسی دیتابیس، نسخه و SQL History؛
 
 در production مسیر Cache باید به `storage` خصوصی یا مسیر خارج از document root تنظیم شود. `public/` هرگز محل state، cache، backup یا release staging نیست. این فاز رابط UI یا endpoint عمومی Apply اضافه نمی‌کند؛ caller مجاز از سرویس مستقل استفاده می‌کند.
 
@@ -59,3 +61,9 @@ Backup در مسیر خصوصی خارج از Document Root ساخته می‌ش
 `FilesystemFileApplier` هر فایل را از staging خصوصی با size و SHA-256 تطبیق می‌دهد و با temporary file و rename جایگزین می‌کند. `.env`، storage، media، theme، state و backup تحت Protected Path Policy باقی می‌مانند. فایل‌های جدید و فایل‌های منسوخ در Backup Manifest ثبت می‌شوند تا Rollback فقط با تطبیق checksum و در مسیر مجاز آن‌ها را حذف یا برگرداند. مسیرهای `public/` و `public_html/` به Document Root واقعی نگاشت می‌شوند.
 
 `InstallerSchemaUpdateRunner` از `SqlRunner` موجود استفاده می‌کند و برای package، کاتالوگ ترکیبی SQL نسخه‌های هسته و staging را می‌سازد. اجرای مجدد فقط نسخه‌های دارای checksum و postcondition معتبر را applied اعلام می‌کند. پس از Apply، نسخه canonical، اتصال دیتابیس، ساختار قابل‌شناسایی و History نسخه‌ها بررسی می‌شوند. هر failure به‌صورت خودکار با همان backup به Rollback می‌رود؛ اگر Recovery هم شکست بخورد، وضعیت `recovery_required` و Maintenance marker برای عملیات بعدی باقی می‌مانند.
+
+## پذیرش نهایی فاز ۴.۴
+
+اگر state عملیات `ready` باشد، Backup قدیمی مستقیماً برای Apply استفاده نمی‌شود. پس از گرفتن Maintenance، صحت آن بررسی و snapshot تازه از دیتابیس و فایل‌ها ایجاد می‌شود؛ تنها snapshot تازه برای Rollback ثبت می‌گردد. بسته نیز بلافاصله پیش از اجرای SQL دوباره اعتبارسنجی می‌شود.
+
+Health Check با `vendor/autoload.php`، `bootstrap/app.php` و Console Kernel، اجرای واقعی bootstrap Laravel را تأیید می‌کند. تمام POST/PUT/PATCH/DELETEهای مسیر احراز هویت و فرمان انتشار محتوای زمان‌بندی‌شده در زمان Maintenance متوقف می‌شوند. تست پذیرش فقط سه مسیر موفق، شکست/Rollback و بازیابی پس از قطع عملیات را پوشش می‌دهد.

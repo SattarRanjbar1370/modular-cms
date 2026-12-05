@@ -144,6 +144,34 @@ final class BackupService
         }
     }
 
+    public function refresh(VerifiedPackage $package, PDO $pdo, string $databaseName, ?MaintenanceLease $existingMaintenance = null, bool $lockAlreadyHeld = false): BackupArtifact
+    {
+        $state = $this->states->load($package->operationId);
+        if ($state === null || $state->status !== 'ready' || $state->backupPath === null || $state->id !== $package->operationId) {
+            throw new BackupException('The operation does not have a refreshable backup.');
+        }
+        $oldPath = $state->backupPath;
+        if (basename(rtrim($oldPath, '\\/')) !== $package->operationId || ! PathValidator::within($this->backupRoot, $oldPath)) {
+            throw new BackupException('The existing backup path is invalid.');
+        }
+        PathValidator::assertNoSymlinkComponents($oldPath);
+        DocumentRootResolver::assertOutside($this->projectRoot, $oldPath, $this->documentRoot);
+        try {
+            $manifest = $this->health->verify($oldPath);
+            if ($manifest->operationId() !== $package->operationId) {
+                throw new BackupException('The existing backup belongs to another operation.');
+            }
+        } catch (BackupException $exception) {
+            throw $exception;
+        } catch (Throwable $exception) {
+            throw new BackupException('The existing backup could not be verified.', 0, $exception);
+        }
+        $this->states->save($state->withoutBackupPath()->withStatus('backup_pending', 'backup_refresh'));
+        $this->removeTree($oldPath);
+
+        return $this->create($package, $pdo, $databaseName, $existingMaintenance, $lockAlreadyHeld);
+    }
+
     public function recoverInterrupted(string $operationId): OperationState
     {
         $state = $this->states->load($operationId);

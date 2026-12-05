@@ -104,12 +104,14 @@ jobs:
       - name: Prepare independent installer database
         env:
           MYSQL_ROOT_PASSWORD: root_password
-        run: mysql --protocol=tcp -h 127.0.0.1 -uroot -p"$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS modular_cms_installer_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON modular_cms_installer_test.* TO 'modular'@'%'; FLUSH PRIVILEGES;"
+          MYSQL_PWD: root_password
+        run: mysql --protocol=tcp -h 127.0.0.1 -uroot -e "CREATE DATABASE IF NOT EXISTS modular_cms_installer_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON modular_cms_installer_test.* TO 'modular'@'%'; FLUSH PRIVILEGES;"
 
       - name: Prepare isolated backup database
         env:
           MYSQL_ROOT_PASSWORD: root_password
-        run: mysql --protocol=tcp -h 127.0.0.1 -uroot -p"$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS modular_cms_backup_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON modular_cms_backup_test.* TO 'modular'@'%'; FLUSH PRIVILEGES;"
+          MYSQL_PWD: root_password
+        run: mysql --protocol=tcp -h 127.0.0.1 -uroot -e "CREATE DATABASE IF NOT EXISTS modular_cms_backup_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON modular_cms_backup_test.* TO 'modular'@'%'; FLUSH PRIVILEGES;"
 
       - name: Prepare test environment
         run: |
@@ -143,4 +145,4 @@ jobs:
           INSTALLER_DB_USERNAME: modular
           INSTALLER_DB_PASSWORD: modular_password
           BACKUP_DB_DATABASE: modular_cms_backup_test
-        run: vendor/bin/phpunit --configuration=phpunit.mysql.xml --testdox
+        run: vendor/bin/phpunit --configuration=phpunit.mysql.xml --testdox --display-warnings --fail-on-warning
