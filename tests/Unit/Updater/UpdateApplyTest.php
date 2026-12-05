@@ -188,6 +188,7 @@ final class UpdateApplyTest extends TestCase
         $states = new FileOperationStateStore($this->root.'/state');
         $states->save(new OperationState($package['operationId'], 'offline', 'backup_pending', gmdate(DATE_ATOM), gmdate(DATE_ATOM), dirname($package['verified']->stagingPath), $package['verified']->packagePath));
         $backup = $this->backup($package, $states, $projectRoot);
+        $backup->create($package['verified'], $this->pdo, $this->databaseName);
         $states->save(($states->load($package['operationId']))->withStatus('applying'));
         file_put_contents($projectRoot.'/app/Example.php', '<?php return "after";');
         $this->pdo->exec("UPDATE apply_items SET name = 'after'");
@@ -289,7 +290,7 @@ final class UpdateApplyTest extends TestCase
         $zip->addFromString('app/Example.php', $content);
         $zip->close();
 
-        return ['verified' => new VerifiedPackage($operationId, $zipPath, $staging, $manifest, (int) filesize($zipPath), strlen($content), 1), 'operationId' => $operationId, 'zip' => $zipPath, 'keyId' => $keyId, 'publicKey' => base64_encode(sodium_crypto_sign_publickey($keyPair))];
+        return ['verified' => new VerifiedPackage($operationId, $zipPath, $staging, $manifest, (int) filesize($zipPath), strlen($content), 1), 'operationId' => $operationId, 'zip' => $zipPath, 'manifest' => $manifest, 'keyId' => $keyId, 'publicKey' => base64_encode(sodium_crypto_sign_publickey($keyPair))];
     }
 
     private function resetDatabase(): void
