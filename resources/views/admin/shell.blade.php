@@ -9,8 +9,8 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="description" content="پوسته پنل مدیریت Modular CMS">
     <title data-page-document-title>داشبورد | {{ $cms['name'] }}</title>
-    <link rel="stylesheet" href="{{ asset('admin/admin.css') }}">
-    <script defer src="{{ asset('admin/admin.js') }}"></script>
+    <link rel="stylesheet" href="{{ asset('admin-assets/admin.css') }}">
+    <script defer src="{{ asset('admin-assets/admin.js') }}"></script>
 </head>
 <body>
 <div
@@ -61,6 +61,10 @@
                 <a class="topbar-link" href="{{ url('/') }}" target="_blank" rel="noopener">نمایش سایت <span aria-hidden="true">↗</span></a>
                 <button class="icon-button" type="button" data-toast="اعلان‌ها در نسخه‌های بعدی متصل می‌شوند." aria-label="اعلان‌ها">♧</button>
                 <button class="icon-button" type="button" data-theme-toggle aria-label="تغییر تم">☼</button>
+                <form class="logout-form" method="post" action="{{ url('/auth/logout') }}" data-logout-form>
+                    @csrf
+                    <button class="text-button" type="submit">خروج</button>
+                </form>
             </div>
         </header>
 

@@ -1,0 +1,22 @@
+.auth-page { display: grid; min-height: 100vh; place-items: center; padding: 24px; background: radial-gradient(circle at 50% 0%, rgba(20, 214, 195, .16), transparent 34rem), var(--admin-bg); }
+.auth-shell { width: min(440px, 100%); }
+.auth-card { border: 1px solid var(--admin-border); border-radius: 24px; background: var(--admin-panel); padding: 32px; box-shadow: var(--admin-shadow); }
+.auth-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 42px; }
+.auth-brand > div { display: grid; gap: 3px; }
+.auth-brand strong { font-size: 15px; }
+.auth-brand small { color: var(--admin-muted); font-size: 11px; }
+.auth-heading h1 { margin-bottom: 8px; font-size: 34px; }
+.auth-heading p { margin-bottom: 28px; color: var(--admin-muted); font-size: 13px; line-height: 1.9; }
+.auth-form { display: grid; gap: 9px; }
+.auth-form label:not(.remember-row) { margin-top: 7px; color: var(--admin-muted); font-size: 12px; }
+.auth-form input[type="email"], .auth-form input[type="password"], .auth-form input[inputmode="numeric"] { width: 100%; min-height: 46px; border: 1px solid var(--admin-border); border-radius: 12px; outline: 0; background: var(--admin-bg-soft); padding: 0 13px; color: var(--admin-text); font-size: 13px; transition: border-color .2s, box-shadow .2s; }
+.auth-form input:focus { border-color: var(--admin-accent); box-shadow: 0 0 0 4px var(--admin-accent-soft); }
+.remember-row { display: flex; align-items: center; gap: 8px; margin: 11px 0 12px; color: var(--admin-muted); font-size: 11px; }
+.remember-row input { accent-color: var(--admin-accent); }
+.auth-form .primary-button { width: 100%; margin-top: 6px; }
+.auth-message { margin: 4px 0 0; border-radius: 10px; background: rgba(255, 109, 127, .12); padding: 10px; color: var(--admin-danger); font-size: 12px; line-height: 1.7; }
+.auth-message[hidden] { display: none; }
+.two-factor-form { margin-top: 18px; border-top: 1px solid var(--admin-border); padding-top: 18px; }
+.two-factor-form[hidden] { display: none; }
+.back-link { display: block; margin-top: 24px; color: var(--admin-muted); font-size: 12px; text-align: center; }
+.back-link:hover { color: var(--admin-accent); }

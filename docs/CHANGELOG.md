@@ -8,12 +8,15 @@
 - سایدبار جمع‌شونده دسکتاپ، ناوبری پایین موبایل، منوی بیشتر و پشتیبانی واکنش‌گرا؛
 - تم روشن/تاریک با حفظ انتخاب کاربر، Toast، loading/duplicate-submit hooks، هشدار فرم ناتمام و dialog تأیید؛
 - ناوبری درون‌پوسته با History API و event bus مرکزی، بدون فعال‌سازی Adaptive Polling؛
-- assetهای محلی `public/admin` و حذف وابستگی فونت خارجی از Vite.
+- assetهای محلی `public/admin-assets` و حذف وابستگی فونت خارجی از Vite.
 - محوشدن خودکار Toast و قرارداد فعال تأیید عملیات/خروج از فرم ذخیره‌نشده.
+- صفحه ورود RTL، اتصال به احراز هویت موجود، خروج AJAX با CSRF و فرمان امن ساخت Owner آزمایشی فقط برای محیط local.
+- رفع ۴۰۴ مسیر `/admin` با انتقال assetها از `public/admin` به `public/admin-assets` برای جلوگیری از تداخل PHP built-in server با Router لاراول.
 
 ### Tests
 
 - تست دسترسی Owner، فیلتر منو بر اساس مجوز، رد حساب فاقد مجوز پنل و قراردادهای History/Theme/Toast؛
+- تست هدایت مهمان به `/login`، ساخت تنها یک Owner محلی و قرارداد خروج نشست؛
 - بررسی مسیرهای responsive و پیش‌نمایش محلی در مستندات `docs/ADMIN_PANEL.md`.
 
 ### Deferred

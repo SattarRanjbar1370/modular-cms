@@ -175,6 +175,31 @@
 
     document.addEventListener('submit', function (event) {
         var form = event.target;
+        if (form.matches('[data-logout-form]')) {
+            event.preventDefault();
+            if (form.dataset.submitting === 'true') return;
+            form.dataset.submitting = 'true';
+            var logoutButton = form.querySelector('button[type="submit"]');
+            if (logoutButton) logoutButton.disabled = true;
+            fetch(form.action, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
+                },
+                body: new FormData(form)
+            }).then(function (response) {
+                if (!response.ok) throw new Error('خروج از حساب انجام نشد.');
+                window.location.replace('/login');
+            }).catch(function (error) {
+                form.dataset.submitting = 'false';
+                if (logoutButton) logoutButton.disabled = false;
+                toast(error.message, { type: 'error', persistent: true });
+            });
+            return;
+        }
         if (form.dataset.submitting === 'true') { event.preventDefault(); return; }
         if (form.dataset.preventDuplicate === 'true') {
             form.dataset.submitting = 'true';

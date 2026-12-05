@@ -14,6 +14,8 @@ Route::get('/', function (VersionInfo $version) {
 Route::get('/posts/{slug}', [PublicContentController::class, 'post'])->where('slug', '[^/]+');
 Route::get('/pages/{slug}', [PublicContentController::class, 'page'])->where('slug', '[^/]+');
 
+Route::get('/login', fn () => view('auth.login'))->name('login');
+
 Route::get('/admin', AdminShellController::class)
     ->middleware(['auth:web', 'active.user'])
     ->name('admin.shell');

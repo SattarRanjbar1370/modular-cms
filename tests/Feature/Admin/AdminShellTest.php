@@ -31,9 +31,10 @@ class AdminShellTest extends TestCase
             ->assertSee('data-admin-shell', false)
             ->assertSee('dir="rtl"', false)
             ->assertSee('Modular CMS')
-            ->assertSee('admin/admin.css', false)
+            ->assertSee('admin-assets/admin.css', false)
             ->assertSee('data-theme-toggle', false)
-            ->assertSee('data-sidebar-toggle', false);
+            ->assertSee('data-sidebar-toggle', false)
+            ->assertSee('data-logout-form', false);
     }
 
     public function test_navigation_is_filtered_by_effective_permissions(): void
@@ -60,7 +61,7 @@ class AdminShellTest extends TestCase
 
     public function test_navigation_assets_define_history_theme_toasts_and_no_polling(): void
     {
-        $script = file_get_contents(public_path('admin/admin.js'));
+        $script = file_get_contents(public_path('admin-assets/admin.js'));
 
         $this->assertIsString($script);
         $this->assertStringContainsString('history.pushState', $script);
@@ -68,5 +69,6 @@ class AdminShellTest extends TestCase
         $this->assertStringContainsString('modular-cms-admin-theme', $script);
         $this->assertStringContainsString('3000', $script);
         $this->assertStringContainsString('enabled: false', $script);
+        $this->assertStringContainsString('data-logout-form', $script);
     }
 }
