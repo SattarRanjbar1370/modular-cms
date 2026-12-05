@@ -169,10 +169,12 @@ h2 { margin-bottom: 8px; font-size: 19px; letter-spacing: -.03em; }
 .identity-notice { border: 1px solid var(--admin-success); border-radius: 12px; background: var(--admin-panel); padding: 13px 15px; color: var(--admin-text); font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }
 .identity-notice.is-error { border-color: var(--admin-danger); color: var(--admin-danger); }
 .identity-content { min-height: 170px; }
+.identity-workspace, .identity-content { min-width: 0; max-width: 100%; }
+.page-heading [hidden], .identity-content [hidden] { display: none !important; }
 .identity-loading { display: flex; min-height: 130px; align-items: center; justify-content: center; gap: 10px; color: var(--admin-muted); font-size: 13px; }
 .loading-spinner { width: 20px; height: 20px; border: 2px solid var(--admin-border); border-top-color: var(--admin-accent); border-radius: 50%; animation: spin .75s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.identity-table-wrap { overflow: auto; border: 1px solid var(--admin-border); border-radius: var(--admin-radius); background: var(--admin-panel); }
+.identity-table-wrap { max-width: 100%; overflow: auto; border: 1px solid var(--admin-border); border-radius: var(--admin-radius); background: var(--admin-panel); }
 .identity-table { width: 100%; border-collapse: collapse; text-align: right; font-size: 12px; }
 .identity-table th, .identity-table td { min-width: 100px; border-bottom: 1px solid var(--admin-border); padding: 13px 15px; vertical-align: middle; }
 .identity-table th { background: var(--admin-panel-hover); color: var(--admin-muted); font-weight: 600; white-space: nowrap; }

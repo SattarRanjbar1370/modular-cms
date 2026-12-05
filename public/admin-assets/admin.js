@@ -7,7 +7,8 @@
     var content = shell.querySelector('[data-admin-content]');
     var title = shell.querySelector('[data-page-title]');
     var subtitle = shell.querySelector('[data-page-subtitle]');
-    var documentTitle = shell.querySelector('[data-page-document-title]');
+    var documentTitle = document.querySelector('[data-page-document-title]');
+    var shellCreateButton = shell.querySelector('[data-shell-create]');
     var toastRegion = shell.querySelector('[data-toast-region]');
     var confirmDialog = shell.querySelector('[data-confirm-dialog]');
     var dialogTitle = shell.querySelector('[data-dialog-title]');
@@ -101,6 +102,7 @@
         scrollPositions[currentRoute] = window.scrollY;
         currentRoute = route;
         var definition = routes[route];
+        if (shellCreateButton) shellCreateButton.hidden = route === 'users';
         title.textContent = definition.title;
         subtitle.textContent = definition.subtitle;
         documentTitle.textContent = definition.title + ' | ' + shell.dataset.cmsName;

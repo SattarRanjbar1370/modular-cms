@@ -37,6 +37,20 @@ class AdminShellTest extends TestCase
             ->assertSee('data-logout-form', false);
     }
 
+    public function test_users_route_renders_identity_workspace_and_initial_spa_route(): void
+    {
+        $owner = User::factory()->create();
+        app(OwnershipService::class)->establish($owner);
+
+        $this->actingAs($owner)->get('/admin?view=users')->assertOk()
+            ->assertSee('data-identity-template', false)
+            ->assertSee('بخش‌های هویت و امنیت')
+            ->assertSee('data-shell-create', false);
+
+        $script = file_get_contents(public_path('admin-assets/admin.js'));
+        $this->assertStringContainsString("document.querySelector('[data-page-document-title]')", $script);
+    }
+
     public function test_navigation_is_filtered_by_effective_permissions(): void
     {
         $owner = User::factory()->create();

@@ -95,7 +95,7 @@
                     <h1 data-page-title>داشبورد</h1>
                     <p data-page-subtitle>نمای کلی وضعیت سایت و دسترسی سریع به بخش‌های مدیریتی</p>
                 </div>
-                <button class="primary-button" type="button" data-toast="ماژول ایجاد محتوا در مرحله بعد فعال می‌شود.">
+                <button class="primary-button" type="button" data-shell-create data-toast="ماژول ایجاد محتوا در مرحله بعد فعال می‌شود.">
                     <span aria-hidden="true">＋</span> مطلب جدید
                 </button>
             </div>
