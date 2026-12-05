@@ -32,14 +32,14 @@ class AdminShellController extends Controller
         abort_unless($this->canAccessPanel($permissions), 403);
 
         $navigation = [
-            ['key' => 'dashboard', 'label' => 'داشبورد', 'icon' => '⌂', 'permission' => null],
-            ['key' => 'posts', 'label' => 'مطالب', 'icon' => '▤', 'permission' => 'posts.view'],
-            ['key' => 'pages', 'label' => 'صفحات', 'icon' => '▧', 'permission' => 'pages.view'],
-            ['key' => 'media', 'label' => 'رسانه', 'icon' => '▦', 'permission' => 'media.view'],
-            ['key' => 'comments', 'label' => 'دیدگاه‌ها', 'icon' => '◌', 'permission' => 'comments.view'],
-            ['key' => 'messages', 'label' => 'پیام‌ها', 'icon' => '✉', 'permission' => 'messages.view'],
-            ['key' => 'users', 'label' => 'کاربران', 'icon' => '♙', 'permission' => 'users.view'],
-            ['key' => 'settings', 'label' => 'تنظیمات', 'icon' => '⚙', 'permission' => 'settings.view'],
+            ['key' => 'dashboard', 'label' => 'داشبورد', 'icon' => 'home', 'permission' => null],
+            ['key' => 'posts', 'label' => 'مطالب', 'icon' => 'file-text', 'permission' => 'posts.view'],
+            ['key' => 'pages', 'label' => 'صفحات', 'icon' => 'layout', 'permission' => 'pages.view'],
+            ['key' => 'media', 'label' => 'رسانه', 'icon' => 'image', 'permission' => 'media.view'],
+            ['key' => 'comments', 'label' => 'دیدگاه‌ها', 'icon' => 'message-circle', 'permission' => 'comments.view'],
+            ['key' => 'messages', 'label' => 'پیام‌ها', 'icon' => 'mail', 'permission' => 'messages.view'],
+            ['key' => 'users', 'label' => 'کاربران', 'icon' => 'users', 'permission' => 'users.view'],
+            ['key' => 'settings', 'label' => 'تنظیمات', 'icon' => 'settings', 'permission' => 'settings.view'],
         ];
 
         $navigation = array_values(array_filter(

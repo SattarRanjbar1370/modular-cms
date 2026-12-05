@@ -150,13 +150,19 @@
     window.addEventListener('popstate', function () { renderRoute(routeFromUrl(), false); });
 
     var theme = localStorage.getItem('modular-cms-admin-theme') || 'dark';
-    shell.dataset.theme = theme === 'light' ? 'light' : 'dark';
+    function applyTheme(value) {
+        theme = value === 'light' ? 'light' : 'dark';
+        shell.dataset.theme = theme;
+        document.documentElement.dataset.adminTheme = theme;
+        document.documentElement.style.colorScheme = theme;
+    }
+    applyTheme(theme);
     shell.querySelector('[data-theme-toggle]')?.addEventListener('click', function () {
-        var next = shell.dataset.theme === 'light' ? 'dark' : 'light';
-        shell.dataset.theme = next;
-        localStorage.setItem('modular-cms-admin-theme', next);
-        emit('theme-changed', { theme: next });
-        toast(next === 'light' ? 'تم روشن فعال شد.' : 'تم تاریک فعال شد.');
+        var next = theme === 'light' ? 'dark' : 'light';
+        applyTheme(next);
+        localStorage.setItem('modular-cms-admin-theme', theme);
+        emit('theme-changed', { theme: theme });
+        toast(theme === 'light' ? 'تم روشن فعال شد.' : 'تم تاریک فعال شد.');
     });
 
     var sidebarState = localStorage.getItem('modular-cms-admin-sidebar') === 'collapsed';
