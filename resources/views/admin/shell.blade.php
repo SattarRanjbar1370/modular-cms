@@ -141,6 +141,8 @@
         </div>
     </main>
 
+    <template data-identity-template>@include('admin.identity')</template>
+
     <nav class="mobile-nav" data-mobile-nav aria-label="ناوبری موبایل">
         @foreach ($mobileNavigation as $item)
             <a class="mobile-nav-item{{ $loop->first ? ' is-active' : '' }}" href="{{ url('/admin?view='.$item['key']) }}" data-admin-route="{{ $item['key'] }}"><span aria-hidden="true"><svg><use href="#icon-{{ $item['icon'] }}"/></svg></span><small>{{ $item['label'] }}</small></a>

@@ -112,6 +112,36 @@ class AccessManagementService
         });
     }
 
+    public function setRolePermission(User|Agent $actor, Role $role, Permission $permission, string $effect = 'allow', ?string $startsAt = null, ?string $endsAt = null): void
+    {
+        $this->assertEffect($effect);
+        $this->assertCanManage($actor, 'permissions.assign');
+        if ($role->is_system || $role->is_owner_role) {
+            throw new RuntimeException('System and owner roles cannot be changed.');
+        }
+        if ($permission->is_owner_only || ($effect === 'allow' && ! $this->authorization->allows($actor, $permission->slug))) {
+            throw new RuntimeException('The actor cannot grant this role permission.');
+        }
+        if (! $this->authorization->isOwner($actor)) {
+            $assignedUsers = $role->users()->get();
+            $assignedAgents = $role->agents()->get();
+            foreach ($assignedUsers->concat($assignedAgents) as $assignee) {
+                $current = $this->authorization->effectivePermissions($assignee);
+                if ($effect === 'allow' && ! in_array($permission->slug, $current, true) && ! $this->authorization->allows($actor, $permission->slug)) {
+                    throw new RuntimeException('The role change exceeds the actor permission ceiling.');
+                }
+            }
+        }
+
+        DB::transaction(function () use ($actor, $role, $permission, $effect, $startsAt, $endsAt): void {
+            DB::table('role_permissions')->updateOrInsert(
+                ['role_id' => $role->getKey(), 'permission_id' => $permission->getKey()],
+                ['effect' => $effect, 'starts_at' => $startsAt, 'ends_at' => $endsAt],
+            );
+            $this->events->audit('access.role_permission_changed', $actor, $role, ['permission' => $permission->slug, 'effect' => $effect, 'starts_at' => $startsAt, 'ends_at' => $endsAt]);
+        });
+    }
+
     private function assertCanManage(User|Agent $actor, string $permission): void
     {
         if (! $this->authorization->allows($actor, $permission)) {

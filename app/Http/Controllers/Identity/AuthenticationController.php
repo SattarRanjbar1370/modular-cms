@@ -183,6 +183,11 @@ class AuthenticationController extends Controller
     /** @return array<string, mixed> */
     private function userPayload(?User $user): array
     {
-        return $user?->only(['id', 'name', 'email', 'status', 'access_expires_at', 'last_login_at', 'last_login_ip']) ?? [];
+        if (! $user) {
+            return [];
+        }
+
+        return [...$user->only(['id', 'name', 'email', 'status', 'access_expires_at', 'last_login_at', 'last_login_ip']),
+            'two_factor_enabled' => $user->twoFactorAuthentication()->whereNotNull('enabled_at')->exists()];
     }
 }
