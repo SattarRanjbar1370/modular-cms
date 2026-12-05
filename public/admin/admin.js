@@ -9,6 +9,10 @@
     var subtitle = shell.querySelector('[data-page-subtitle]');
     var documentTitle = shell.querySelector('[data-page-document-title]');
     var toastRegion = shell.querySelector('[data-toast-region]');
+    var confirmDialog = shell.querySelector('[data-confirm-dialog]');
+    var dialogTitle = shell.querySelector('[data-dialog-title]');
+    var dialogMessage = shell.querySelector('[data-dialog-message]');
+    var toastLifetime = 3000;
     var eventListeners = {};
     var dashboardMarkup = content ? content.innerHTML : '';
     var permissionList = [];
@@ -51,11 +55,27 @@
         close.type = 'button';
         close.setAttribute('aria-label', 'بستن پیام');
         close.textContent = '×';
-        close.addEventListener('click', function () { item.remove(); });
+        close.addEventListener('click', function () { dismissToast(item); });
         item.appendChild(close);
         toastRegion.appendChild(item);
-        if (!options.persistent) window.setTimeout(function () { if (item.isConnected) item.remove(); }, 3000);
+        if (!options.persistent) window.setTimeout(function () { dismissToast(item); }, toastLifetime - 220);
         return item;
+    }
+
+    function dismissToast(item) {
+        if (!item.isConnected || item.classList.contains('is-leaving')) return;
+        item.classList.add('is-leaving');
+        window.setTimeout(function () { if (item.isConnected) item.remove(); }, 220);
+    }
+
+    function confirmAction(message, heading) {
+        if (!confirmDialog || typeof confirmDialog.showModal !== 'function') return Promise.resolve(window.confirm(message));
+        dialogTitle.textContent = heading || 'تأیید عملیات';
+        dialogMessage.textContent = message || 'آیا از انجام این عملیات مطمئن هستید؟';
+        return new Promise(function (resolve) {
+            confirmDialog.addEventListener('close', function () { resolve(confirmDialog.returnValue === 'confirm'); }, { once: true });
+            confirmDialog.showModal();
+        });
     }
 
     function routeFromUrl() {
@@ -100,7 +120,28 @@
         var routeLink = event.target.closest('[data-admin-route]');
         if (routeLink && routeLink.origin === window.location.origin) {
             event.preventDefault();
-            renderRoute(routeLink.dataset.adminRoute, true);
+            var dirtyForm = document.querySelector('[data-dirty-form][data-dirty="true"]');
+            if (dirtyForm) {
+                confirmAction('فرم ذخیره‌نشده است. آیا بدون ذخیره خارج می‌شوید؟', 'خروج از فرم').then(function (confirmed) {
+                    if (confirmed) {
+                        dirtyForm.dataset.dirty = 'false';
+                        renderRoute(routeLink.dataset.adminRoute, true);
+                    }
+                });
+            } else {
+                renderRoute(routeLink.dataset.adminRoute, true);
+            }
+            return;
+        }
+        var confirmTrigger = event.target.closest('[data-confirm]');
+        if (confirmTrigger) {
+            event.preventDefault();
+            confirmAction(confirmTrigger.dataset.confirm, confirmTrigger.dataset.confirmTitle).then(function (confirmed) {
+                if (!confirmed) return;
+                if (confirmTrigger instanceof HTMLAnchorElement && confirmTrigger.href) window.location.assign(confirmTrigger.href);
+                else confirmTrigger.dispatchEvent(new CustomEvent('modularcms:confirmed', { bubbles: true }));
+            });
+            return;
         }
         var toastTrigger = event.target.closest('[data-toast]');
         if (toastTrigger && !routeLink) toast(toastTrigger.dataset.toast, { type: toastTrigger.dataset.toastType || 'info', persistent: toastTrigger.dataset.toastPersistent === 'true' });
@@ -153,6 +194,7 @@
     window.ModularCMSAdmin = {
         events: { on: on, emit: emit },
         toast: toast,
+        confirm: confirmAction,
         navigate: function (route) { renderRoute(route, true); },
         permissions: permissionList.slice(),
         polling: { enabled: false }

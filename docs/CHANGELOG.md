@@ -9,6 +9,7 @@
 - تم روشن/تاریک با حفظ انتخاب کاربر، Toast، loading/duplicate-submit hooks، هشدار فرم ناتمام و dialog تأیید؛
 - ناوبری درون‌پوسته با History API و event bus مرکزی، بدون فعال‌سازی Adaptive Polling؛
 - assetهای محلی `public/admin` و حذف وابستگی فونت خارجی از Vite.
+- محوشدن خودکار Toast و قرارداد فعال تأیید عملیات/خروج از فرم ذخیره‌نشده.
 
 ### Tests
 
