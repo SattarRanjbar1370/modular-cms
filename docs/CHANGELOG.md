@@ -1,5 +1,24 @@
 # تغییرات
 
+## Unreleased — Phase 5.1 Admin Panel Shell — 2026-12-05
+
+### Added
+
+- مسیر `/admin` با پوسته ثابت RTL، داشبورد پایه و دسترسی مبتنی بر مجوزهای مؤثر؛
+- سایدبار جمع‌شونده دسکتاپ، ناوبری پایین موبایل، منوی بیشتر و پشتیبانی واکنش‌گرا؛
+- تم روشن/تاریک با حفظ انتخاب کاربر، Toast، loading/duplicate-submit hooks، هشدار فرم ناتمام و dialog تأیید؛
+- ناوبری درون‌پوسته با History API و event bus مرکزی، بدون فعال‌سازی Adaptive Polling؛
+- assetهای محلی `public/admin` و حذف وابستگی فونت خارجی از Vite.
+
+### Tests
+
+- تست دسترسی Owner، فیلتر منو بر اساس مجوز، رد حساب فاقد مجوز پنل و قراردادهای History/Theme/Toast؛
+- بررسی مسیرهای responsive و پیش‌نمایش محلی در مستندات `docs/ADMIN_PANEL.md`.
+
+### Deferred
+
+- CRUD تخصصی مطالب، کاربران، رسانه، پیام‌ها و تنظیمات به زیرمرحله‌های بعدی فاز پنجم موکول شد.
+
 ## Unreleased — Phase 4.4 Final Update Engine Acceptance — 2026-12-05
 
 ### Security

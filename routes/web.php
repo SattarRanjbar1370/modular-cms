@@ -1,6 +1,7 @@
 <?php
 
 use App\Contracts\Core\VersionInfo;
+use App\Http\Controllers\Admin\AdminShellController;
 use App\Http\Controllers\Content\PublicContentController;
 use App\Http\Controllers\Identity\AuthenticationController;
 use App\Http\Controllers\Identity\OwnershipController;
@@ -12,6 +13,10 @@ Route::get('/', function (VersionInfo $version) {
 
 Route::get('/posts/{slug}', [PublicContentController::class, 'post'])->where('slug', '[^/]+');
 Route::get('/pages/{slug}', [PublicContentController::class, 'page'])->where('slug', '[^/]+');
+
+Route::get('/admin', AdminShellController::class)
+    ->middleware(['auth:web', 'active.user'])
+    ->name('admin.shell');
 
 Route::prefix('auth')->middleware('maintenance.write')->group(function (): void {
     Route::post('/login', [AuthenticationController::class, 'login']);

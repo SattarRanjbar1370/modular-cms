@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Contracts\Core\VersionInfo;
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Services\AuthorizationService;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class AdminShellController extends Controller
+{
+    /** @var list<string> */
+    private const PANEL_PERMISSIONS = [
+        'system.view',
+        'posts.view',
+        'pages.view',
+        'media.view',
+        'comments.view',
+        'messages.view',
+        'users.view',
+        'settings.view',
+    ];
+
+    public function __invoke(Request $request, VersionInfo $version, AuthorizationService $authorization): View
+    {
+        $actor = $request->user('web');
+        abort_unless($actor instanceof User, 401);
+
+        $permissions = $authorization->effectivePermissions($actor);
+        abort_unless($this->canAccessPanel($permissions), 403);
+
+        $navigation = [
+            ['key' => 'dashboard', 'label' => 'داشبورد', 'icon' => '⌂', 'permission' => null],
+            ['key' => 'posts', 'label' => 'مطالب', 'icon' => '▤', 'permission' => 'posts.view'],
+            ['key' => 'pages', 'label' => 'صفحات', 'icon' => '▧', 'permission' => 'pages.view'],
+            ['key' => 'media', 'label' => 'رسانه', 'icon' => '▦', 'permission' => 'media.view'],
+            ['key' => 'comments', 'label' => 'دیدگاه‌ها', 'icon' => '◌', 'permission' => 'comments.view'],
+            ['key' => 'messages', 'label' => 'پیام‌ها', 'icon' => '✉', 'permission' => 'messages.view'],
+            ['key' => 'users', 'label' => 'کاربران', 'icon' => '♙', 'permission' => 'users.view'],
+            ['key' => 'settings', 'label' => 'تنظیمات', 'icon' => '⚙', 'permission' => 'settings.view'],
+        ];
+
+        $navigation = array_values(array_filter(
+            $navigation,
+            fn (array $item): bool => $item['permission'] === null
+                || in_array($item['permission'], $permissions, true),
+        ));
+
+        return view('admin.shell', [
+            'cms' => $version->details(),
+            'user' => $actor->only(['name', 'email']),
+            'permissions' => array_values($permissions),
+            'navigation' => $navigation,
+            'mobileNavigation' => array_slice($navigation, 0, 4),
+        ]);
+    }
+
+    /** @param list<string> $permissions */
+    private function canAccessPanel(array $permissions): bool
+    {
+        foreach (self::PANEL_PERMISSIONS as $permission) {
+            if (in_array($permission, $permissions, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
