@@ -10,7 +10,7 @@ class ContentSanitizer
     private const ALLOWED_TAGS = ['p', 'br', 'strong', 'em', 'u', 's', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'code', 'a', 'img', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'hr', 'span'];
 
     /** @return list<string> */
-    private const ALLOWED_ATTRIBUTES = ['href', 'src', 'alt', 'title', 'target', 'rel', 'colspan', 'rowspan'];
+    private const ALLOWED_ATTRIBUTES = ['href', 'src', 'alt', 'title', 'target', 'rel', 'colspan', 'rowspan', 'dir', 'style'];
 
     public function sanitize(string $html): string
     {
@@ -103,6 +103,21 @@ class ContentSanitizer
                 }
                 if (in_array($name, ['href', 'src'], true) && ! $this->isSafeUrl($attribute->value)) {
                     $child->removeAttribute($attribute->name);
+
+                    continue;
+                }
+                if ($name === 'dir' && ! in_array(strtolower($attribute->value), ['rtl', 'ltr', 'auto'], true)) {
+                    $child->removeAttribute($attribute->name);
+
+                    continue;
+                }
+                if ($name === 'style') {
+                    $safeStyle = $this->sanitizeStyle($attribute->value);
+                    if ($safeStyle === '') {
+                        $child->removeAttribute($attribute->name);
+                    } else {
+                        $child->setAttribute($attribute->name, $safeStyle);
+                    }
                 }
             }
             if ($tag === 'a' && $child->getAttribute('target') === '_blank') {
@@ -110,6 +125,27 @@ class ContentSanitizer
             }
             $this->sanitizeChildren($child);
         }
+    }
+
+    private function sanitizeStyle(string $style): string
+    {
+        $safe = [];
+        foreach (explode(';', $style) as $declaration) {
+            $parts = explode(':', $declaration, 2);
+            if (count($parts) !== 2) {
+                continue;
+            }
+            [$property, $value] = array_map('trim', $parts);
+            $property = strtolower($property);
+            $value = strtolower($value);
+            if ($property === 'text-align' && in_array($value, ['left', 'right', 'center', 'justify'], true)) {
+                $safe[] = 'text-align: '.$value;
+            } elseif ($property === 'color' && preg_match('/^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/', $value) === 1) {
+                $safe[] = 'color: '.$value;
+            }
+        }
+
+        return implode('; ', $safe);
     }
 
     private function isSafeUrl(string $url): bool

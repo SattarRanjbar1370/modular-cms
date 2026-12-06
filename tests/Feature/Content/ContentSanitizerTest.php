@@ -69,4 +69,25 @@ class ContentSanitizerTest extends TestCase
         $this->expectException(ContentSanitizationException::class);
         $sanitizer->sanitize('<p>invalid parser result</p>');
     }
+
+    public function test_editor_direction_color_and_alignment_are_preserved_with_a_strict_style_allowlist(): void
+    {
+        $sanitized = app(ContentSanitizer::class)->sanitize('<p dir="rtl" style="text-align: center; color: #14d6c3; position: fixed; background-image: url(javascript:alert(1))">امن</p>');
+
+        $this->assertStringContainsString('dir="rtl"', $sanitized);
+        $this->assertStringContainsString('text-align: center', $sanitized);
+        $this->assertStringContainsString('color: #14d6c3', $sanitized);
+        $this->assertStringNotContainsString('position', $sanitized);
+        $this->assertStringNotContainsString('background', $sanitized);
+        $this->assertStringNotContainsString('javascript:', $sanitized);
+    }
+
+    public function test_invalid_direction_and_non_hex_color_are_removed(): void
+    {
+        $sanitized = app(ContentSanitizer::class)->sanitize('<p dir="sideways" style="color: red; text-align: expression(alert(1))">امن</p>');
+
+        $this->assertStringNotContainsString('dir=', $sanitized);
+        $this->assertStringNotContainsString('style=', $sanitized);
+        $this->assertStringNotContainsString('expression', $sanitized);
+    }
 }

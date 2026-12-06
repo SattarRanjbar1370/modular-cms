@@ -135,6 +135,8 @@
         var routeLink = event.target.closest('[data-admin-route]');
         if (routeLink && routeLink.origin === window.location.origin) {
             event.preventDefault();
+            var savingForm = document.querySelector('[data-dirty-form][data-saving="true"], [data-identity-form][data-saving="true"]');
+            if (savingForm) { toast('ذخیره در حال انجام است؛ کمی صبر کنید.'); return; }
             var dirtyForm = document.querySelector('[data-dirty-form][data-dirty="true"]');
             if (dirtyForm) {
                 confirmAction('فرم ذخیره‌نشده است. آیا بدون ذخیره خارج می‌شوید؟', 'خروج از فرم').then(function (confirmed) {
@@ -163,8 +165,10 @@
     });
 
     window.addEventListener('popstate', function (event) {
-        var dirtyForm = document.querySelector('[data-dirty-form][data-dirty="true"], [data-identity-form][data-dirty="true"]');
+        var savingForm = document.querySelector('[data-dirty-form][data-saving="true"], [data-identity-form][data-saving="true"]');
         var destinationIndex = Number.isInteger(event.state && event.state.adminIndex) ? event.state.adminIndex : historyIndex - 1;
+        if (savingForm) { toast('ذخیره در حال انجام است؛ کمی صبر کنید.'); history.go(historyIndex - destinationIndex); return; }
+        var dirtyForm = document.querySelector('[data-dirty-form][data-dirty="true"], [data-identity-form][data-dirty="true"]');
         if (dirtyForm && !window.confirm('فرم ذخیره‌نشده است. از صفحه خارج می‌شوید؟')) {
             history.go(historyIndex - destinationIndex);
             return;
@@ -510,10 +514,15 @@
         var base = panel.dataset.apiBase;
         var csrf = panel.dataset.csrf;
         var results = panel.querySelector('[data-content-results]');
-        var editor = panel.querySelector('[data-content-editor]');
+        var editor = panel.querySelector('[data-content-editor-screen]');
         var form = panel.querySelector('[data-content-form]');
         var historyDialog = panel.querySelector('[data-content-history]');
         var previewDialog = panel.querySelector('[data-content-preview-dialog]');
+        var richEditor = null;
+        var editorOpen = false;
+        var autosaveTimer = null;
+        var lastSavedFingerprint = '';
+        var saveInFlight = false;
         var kind = initialKind;
         var page = 1;
         var sequence = 0;
@@ -697,14 +706,106 @@
             panel.querySelector('[data-content-trash]').checked = false;
             load();
         }
-        function resetForm() { form.reset(); form.dataset.dirty = 'false'; editing = null; form.querySelector('[name="lock_version"]').value = ''; }
+        function editorFingerprint() {
+            var payload = payloadFromForm();
+            delete payload.lock_version;
+            return JSON.stringify({
+                kind: kind,
+                title: payload.title || '', slug: payload.slug || '', body: payload.body || '',
+                body_format: payload.body_format || 'html', excerpt: payload.excerpt || '',
+                parent_id: payload.parent_id || null, category_ids: payload.category_ids || [], tag_ids: payload.tag_ids || [],
+                desired_status: form.elements.namedItem('desired_status')?.value || 'draft',
+                scheduled_at: form.elements.namedItem('scheduled_at')?.value || '',
+            });
+        }
+        function setSaveState(text) {
+            var state = panel.querySelector('[data-editor-save-state]');
+            if (state) state.textContent = text;
+        }
+        function syncEditorBody() {
+            if (richEditor) form.elements.namedItem('body').value = richEditor.getHTML();
+        }
+        function updateEditorMetrics() {
+            if (!richEditor) return;
+            var text = richEditor.getText().trim();
+            var words = text ? text.split(/\s+/u).filter(Boolean).length : 0;
+            panel.querySelector('[data-editor-word-count]').textContent = new Intl.NumberFormat('fa-IR').format(words) + ' واژه';
+            var minutes = Math.ceil(words / 200);
+            panel.querySelector('[data-editor-read-time]').textContent = minutes ? 'حدود ' + new Intl.NumberFormat('fa-IR').format(minutes) + ' دقیقه مطالعه' : 'کمتر از یک دقیقه';
+        }
+        function markEditorChanged() {
+            syncEditorBody();
+            updateEditorMetrics();
+            form.dataset.dirty = 'true';
+            setSaveState('تغییرات ذخیره‌نشده');
+            scheduleAutosave();
+        }
+        function scheduleAutosave() {
+            window.clearTimeout(autosaveTimer);
+            if (!editorOpen || isTaxonomy() || form.elements.namedItem('desired_status').value !== 'draft') return;
+            if (!form.elements.namedItem('title').value.trim() || !form.elements.namedItem('body').value.trim()) return;
+            if (editorFingerprint() === lastSavedFingerprint) return;
+            autosaveTimer = window.setTimeout(function () { saveDraftAutomatically(); }, 1200);
+        }
+        function resetForm() {
+            window.clearTimeout(autosaveTimer);
+            form.reset();
+            form.dataset.dirty = 'false';
+            editing = null;
+            form.querySelector('[name="lock_version"]').value = '';
+            if (richEditor) richEditor.commands.setContent('<p></p>', { emitUpdate: false });
+            syncEditorBody();
+            updateEditorMetrics();
+            lastSavedFingerprint = editorFingerprint();
+            setSaveState('ذخیره‌نشده');
+        }
+        function setEditorTab(tab) {
+            panel.querySelectorAll('[data-editor-tab]').forEach(function (button) {
+                var active = button.dataset.editorTab === tab;
+                button.classList.toggle('is-active', active);
+                button.setAttribute('aria-selected', String(active));
+            });
+            panel.querySelectorAll('[data-editor-pane]').forEach(function (pane) { pane.hidden = pane.dataset.editorPane !== tab; });
+            if (tab === 'history') loadEditorHistory();
+            if (tab === 'content' && richEditor) window.setTimeout(function () { richEditor.view.dispatch(richEditor.state.tr); richEditor.commands.focus('end'); }, 0);
+        }
+        function showEditor() {
+            editorOpen = true;
+            editor.hidden = false;
+            panel.dataset.editorOpen = 'true';
+            if (!history.state?.editorOpen) {
+                historyIndex += 1;
+                window.history.pushState({ ...(history.state || {}), adminRoute: currentRoute, adminIndex: historyIndex, editorOpen: true, editorKind: kind, editorId: editing ? editing.id : null }, '', window.location.href);
+            }
+            var firstTab = isTaxonomy() ? 'details' : 'content';
+            panel.querySelectorAll('[data-editor-tab]').forEach(function (button) { button.hidden = isTaxonomy() ? button.dataset.editorTab !== 'details' : button.dataset.editorTab === 'history' && !can(kind + '.revisions-view'); });
+            panel.querySelector('[data-editor-richtext]').hidden = isTaxonomy();
+            setEditorTab(firstTab);
+            window.scrollTo({ top: 0, behavior: 'auto' });
+        }
+        function hideEditor(discard, afterSave) {
+            if (saveInFlight && !afterSave) { toast('ذخیره در حال انجام است؛ کمی صبر کنید.'); return; }
+            if (form.dataset.dirty === 'true' && !discard) {
+                confirmAction('تغییرات ذخیره‌نشده هستند. از ویرایش خارج شوید؟', 'خروج از ویرایش').then(function (confirmed) { if (confirmed) hideEditor(true); });
+                return;
+            }
+            window.clearTimeout(autosaveTimer);
+            form.dataset.dirty = 'false';
+            editorOpen = false;
+            if (history.state?.editorOpen) {
+                window.history.back();
+                return;
+            }
+            editor.hidden = true;
+            delete panel.dataset.editorOpen;
+            resetForm();
+        }
         function toggleFields() {
             var category = kind === 'categories'; var tag = kind === 'tags'; var post = kind === 'posts';
             form.querySelectorAll('[data-post-only]').forEach(function (field) { field.hidden = !post; });
             form.querySelectorAll('[data-page-only]').forEach(function (field) { field.hidden = kind !== 'pages' && !category; });
             form.querySelectorAll('[data-taxonomy-only]').forEach(function (field) { field.hidden = !category && !tag; });
             form.querySelectorAll('[data-content-field]').forEach(function (field) { field.hidden = category || tag; });
-            form.querySelector('[name="body"]').required = !category && !tag;
             form.querySelector('[name="name"]').required = category || tag;
             form.querySelector('[name="title"]').required = !category && !tag;
             form.querySelector('[data-scheduled-at]').hidden = category || tag;
@@ -720,7 +821,9 @@
             if (kind === 'categories' || kind === 'pages') { try { await loadParentOptions(); } catch (error) { toastError(error); } }
             toggleFields();
             form.querySelector('[data-editor-title]').textContent = label(kind) + ' جدید';
-            editor.showModal();
+            form.elements.namedItem('body_format').value = 'html';
+            if (richEditor) richEditor.commands.setContent('<p></p>', { emitUpdate: false });
+            showEditor();
         }
         async function edit(id) {
             try {
@@ -730,8 +833,10 @@
                 if (kind === 'pages' || kind === 'categories') await loadParentOptions();
                 Object.keys(response.data).forEach(function (key) {
                     var input = form.elements.namedItem(key);
-                    if (input && input.type !== 'checkbox') input.value = response.data[key] == null ? '' : response.data[key];
+                    if (input && input.type !== 'checkbox' && key !== 'body') input.value = response.data[key] == null ? '' : response.data[key];
                 });
+                if (richEditor) richEditor.commands.setContent(response.data.body || '<p></p>', { emitUpdate: false });
+                form.elements.namedItem('body').value = response.data.body || '';
                 if (kind === 'posts') {
                     Array.from(form.elements.namedItem('category_ids').options).forEach(function (option) { option.selected = (response.data.category_ids || []).map(Number).includes(Number(option.value)); });
                     Array.from(form.elements.namedItem('tag_ids').options).forEach(function (option) { option.selected = (response.data.tag_ids || []).map(Number).includes(Number(option.value)); });
@@ -743,10 +848,14 @@
                 }
                 form.elements.namedItem('scheduled_at').required = response.data.status === 'scheduled';
                 form.querySelector('[data-editor-title]').textContent = 'ویرایش ' + label(kind);
-                editor.showModal();
+                updateEditorMetrics();
+                lastSavedFingerprint = editorFingerprint();
+                setSaveState('ذخیره شده');
+                showEditor();
             } catch (error) { toastError(error); }
         }
         function payloadFromForm() {
+            syncEditorBody();
             var data = new FormData(form); var payload = {};
             ['title', 'slug', 'body', 'body_format', 'excerpt', 'change_summary', 'parent_id', 'lock_version', 'name', 'description'].forEach(function (key) { if (data.has(key) && data.get(key) !== '') payload[key] = data.get(key); });
             if (payload.parent_id) payload.parent_id = Number(payload.parent_id); else if (kind === 'categories' || kind === 'pages') payload.parent_id = null;
@@ -757,33 +866,150 @@
             }
             return payload;
         }
+        async function saveContent(payload) {
+            var path = '/' + kind + (editing ? '/' + editing.id : '');
+            var response = await api(path, { method: editing ? 'PUT' : 'POST', body: payload });
+            editing = response.data;
+            form.elements.namedItem('lock_version').value = response.data.lock_version || '';
+            return response.data;
+        }
+        async function saveDraftAutomatically() {
+            if (saveInFlight || !editorOpen || isTaxonomy() || form.elements.namedItem('desired_status').value !== 'draft') return;
+            var fingerprint = editorFingerprint();
+            if (fingerprint === lastSavedFingerprint) return;
+            saveInFlight = true;
+            form.dataset.saving = 'true';
+            form.querySelector('[data-editor-save]').disabled = true;
+            setSaveState('در حال ذخیره پیش‌نویس…');
+            try {
+                var payload = payloadFromForm();
+                var item = await saveContent(payload);
+                lastSavedFingerprint = fingerprint;
+                if (editorFingerprint() === fingerprint) {
+                    form.dataset.dirty = 'false';
+                    setSaveState('پیش‌نویس ذخیره شد');
+                } else {
+                    form.dataset.dirty = 'true';
+                    setSaveState('تغییرات جدید ذخیره‌نشده');
+                }
+                emit('content-autosaved', { kind: kind, id: item.id });
+            } catch (error) {
+                setSaveState('ذخیره خودکار انجام نشد');
+                toastError(error);
+            } finally {
+                saveInFlight = false;
+                form.dataset.saving = 'false';
+                form.querySelector('[data-editor-save]').disabled = false;
+                if (editorFingerprint() !== lastSavedFingerprint) scheduleAutosave();
+            }
+        }
         async function save(event) {
             event.preventDefault();
-            var submit = form.querySelector('[type="submit"]');
-            if (form.dataset.saving === 'true') return;
-            form.dataset.saving = 'true'; submit.disabled = true;
+            if (saveInFlight) return;
+            if (!form.reportValidity()) return;
+            var submit = form.querySelector('[data-editor-save]');
+            saveInFlight = true;
+            form.dataset.saving = 'true';
+            submit.disabled = true;
+            window.clearTimeout(autosaveTimer);
+            var fingerprint = editorFingerprint();
+            setSaveState('در حال ذخیره…');
             try {
                 var payload = payloadFromForm();
                 if (isTaxonomy()) {
-                    var saved = await api('/' + kind + (editing ? '/' + editing.id : ''), { method: editing ? 'PUT' : 'POST', body: payload });
-                    editor.close(); resetForm(); toast(label(kind) + ' ذخیره شد.'); await load(); return;
+                    await api('/' + kind + (editing ? '/' + editing.id : ''), { method: editing ? 'PUT' : 'POST', body: payload });
+                    form.dataset.dirty = 'false';
+                    toast(label(kind) + ' ذخیره شد.');
+                    hideEditor(true, true);
+                    await load();
+                    return;
                 }
                 var wanted = form.elements.namedItem('desired_status').value;
                 if (wanted === 'scheduled') payload.scheduled_at = form.elements.namedItem('scheduled_at').value;
-                var path = '/' + kind + (editing ? '/' + editing.id : '');
-                var savedContent = await api(path, { method: editing ? 'PUT' : 'POST', body: payload });
-                var item = savedContent.data;
+                var item = await saveContent(payload);
                 if (wanted !== item.status) {
                     if (editing && editing.status === 'published' && item.status === 'pending_review' && wanted === 'published' && !can(kind + '.publish')) {
-                        editor.close(); resetForm(); toast('محتوا ذخیره و برای بررسی ارسال شد.'); await load(); return;
+                        if (editorFingerprint() === fingerprint) { form.dataset.dirty = 'false'; toast('محتوا ذخیره و برای بررسی ارسال شد.'); hideEditor(true, true); await load(); return; }
+                    } else {
+                        var transition = { status: wanted, lock_version: item.lock_version };
+                        if (wanted === 'scheduled') transition.scheduled_at = form.elements.namedItem('scheduled_at').value;
+                        item = (await api('/' + kind + '/' + item.id + '/transition', { method: 'POST', body: transition })).data;
+                        editing = item;
+                        form.elements.namedItem('lock_version').value = item.lock_version || '';
                     }
-                    var transition = { status: wanted, lock_version: item.lock_version };
-                    if (wanted === 'scheduled') transition.scheduled_at = form.elements.namedItem('scheduled_at').value;
-                    item = (await api('/' + kind + '/' + item.id + '/transition', { method: 'POST', body: transition })).data;
                 }
-                editor.close(); resetForm(); toast(label(kind) + ' ذخیره شد.'); await load();
-            } catch (error) { toastError(error); }
-            finally { form.dataset.saving = 'false'; submit.disabled = false; }
+                lastSavedFingerprint = fingerprint;
+                if (editorFingerprint() !== fingerprint) {
+                    form.dataset.dirty = 'true';
+                    setSaveState('تغییرات جدید ذخیره‌نشده');
+                    toast('نسخه فعلی ذخیره شد؛ تغییرات جدید هنوز ذخیره نشده‌اند.');
+                    scheduleAutosave();
+                    return;
+                }
+                form.dataset.dirty = 'false';
+                setSaveState('ذخیره شد');
+                toast(label(kind) + ' ذخیره شد.');
+                hideEditor(true, true);
+                await load();
+            } catch (error) {
+                setSaveState('ذخیره انجام نشد');
+                toastError(error);
+            } finally {
+                saveInFlight = false;
+                form.dataset.saving = 'false';
+                submit.disabled = false;
+            }
+        }
+        async function loadEditorHistory() {
+            var list = panel.querySelector('[data-editor-history-list]');
+            if (!editing || isTaxonomy() || !can(kind + '.revisions-view')) {
+                list.innerHTML = '<p>برای مشاهده تاریخچه، مورد ذخیره‌شده و مجوز مشاهده نسخه‌ها لازم است.</p>';
+                return;
+            }
+            list.innerHTML = '<div class="content-loading"><span class="loading-spinner"></span> در حال دریافت تاریخچه…</div>';
+            try {
+                var response = await api('/' + kind + '/' + editing.id + '/revisions');
+                if (!editorOpen || !list.isConnected) return;
+                list.innerHTML = (response.data || []).map(function (revision) {
+                    return '<article class="content-revision"><div><strong>نسخه ' + escape(revision.version) + '</strong><small>' + escape(revision.created_at || '') + ' — ' + escape(revision.change_summary || '') + '</small></div>' + (can(kind + '.revisions-restore') ? actionButton('restore-revision', 'بازیابی نسخه', revision.id, editing.id) : '') + '</article>';
+                }).join('') || '<p>تاریخچه‌ای ثبت نشده است.</p>';
+            } catch (error) { list.textContent = error.message || 'دریافت تاریخچه ممکن نشد.'; }
+        }
+        function runEditorCommand(command) {
+            if (!richEditor) return;
+            var chain = richEditor.chain().focus();
+            if (command === 'bold') chain.toggleBold().run();
+            else if (command === 'italic') chain.toggleItalic().run();
+            else if (command === 'underline') chain.toggleUnderline().run();
+            else if (command === 'strike') chain.toggleStrike().run();
+            else if (command === 'bullet-list') chain.toggleBulletList().run();
+            else if (command === 'ordered-list') chain.toggleOrderedList().run();
+            else if (command === 'blockquote') chain.toggleBlockquote().run();
+            else if (command === 'code-block') chain.toggleCodeBlock().run();
+            else if (command === 'align-right') chain.setTextAlign('right').run();
+            else if (command === 'align-center') chain.setTextAlign('center').run();
+            else if (command === 'align-left') chain.setTextAlign('left').run();
+            else if (command === 'align-justify') chain.setTextAlign('justify').run();
+            else if (command === 'undo') chain.undo().run();
+            else if (command === 'redo') chain.redo().run();
+            else if (command === 'direction-rtl' || command === 'direction-ltr') {
+                var direction = command.endsWith('rtl') ? 'rtl' : 'ltr';
+                panel.querySelector('[data-tiptap-root]').setAttribute('dir', direction);
+                chain.updateAttributes('paragraph', { dir: direction }).updateAttributes('heading', { dir: direction }).run();
+            } else if (command === 'unlink') chain.unsetLink().run();
+            else if (command === 'link') {
+                var href = window.prompt('نشانی پیوند را وارد کنید:');
+                if (href && /^(https?:|mailto:|\/|#|\.\/)/i.test(href.trim())) chain.setLink({ href: href.trim() }).run();
+                else if (href) toast('نشانی پیوند باید http، https، mailto یا مسیر نسبی باشد.', { type: 'error' });
+            } else if (command === 'table') chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+            else if (command === 'table-row') chain.addRowAfter().run();
+            else if (command === 'table-column') chain.addColumnAfter().run();
+            else if (command === 'table-delete') chain.deleteTable().run();
+            else if (command === 'image') {
+                var src = window.prompt('نشانی تصویر را وارد کنید:');
+                if (src && /^(https?:|\/|\.\/)/i.test(src.trim())) chain.setImage({ src: src.trim(), alt: '' }).run();
+                else if (src) toast('نشانی تصویر باید http، https یا مسیر نسبی باشد.', { type: 'error' });
+            }
         }
         async function doAction(action, id) {
             var record = records.find(function (item) { return Number(item.id) === Number(id); });
@@ -808,7 +1034,25 @@
                     var revisionId = Number(id); var contentId = Number(arguments[2]);
                     var current = await api('/' + kind + '/' + contentId);
                     await api('/' + kind + '/' + contentId + '/revisions/' + revisionId + '/restore', { method: 'POST', body: { lock_version: current.data.lock_version } });
-                    historyDialog.close();
+                    var restored = await api('/' + kind + '/' + contentId);
+                    if (richEditor) richEditor.commands.setContent(restored.data.body || '<p></p>', { emitUpdate: false });
+                    if (editorOpen && editing && Number(editing.id) === contentId) {
+                        if (richEditor) richEditor.commands.setContent(restored.data.body || '<p></p>', { emitUpdate: false });
+                        form.elements.namedItem('body').value = restored.data.body || '';
+                        form.elements.namedItem('desired_status').value = restored.data.status || 'draft';
+                        form.elements.namedItem('lock_version').value = restored.data.lock_version || '';
+                        editing = restored.data;
+                        updateEditorMetrics();
+                        lastSavedFingerprint = editorFingerprint();
+                        form.dataset.dirty = 'false';
+                        setSaveState('نسخه بازیابی شد');
+                        loadEditorHistory();
+                    } else {
+                        historyDialog.close();
+                    }
+                    toast('نسخه انتخاب‌شده بازیابی شد.');
+                    await load();
+                    return;
                 }
                 toast('عملیات انجام شد.'); await load();
             } catch (error) { toastError(error); }
@@ -818,13 +1062,12 @@
             var button = event.target.closest('[data-content-action]'); if (button) return doAction(button.dataset.contentAction, button.dataset.id, button.dataset.extra);
             var pageButton = event.target.closest('[data-content-page]'); if (pageButton) { page = Number(pageButton.dataset.contentPage); return load(); }
             if (event.target.closest('[data-content-create]')) return openCreate();
-            if (event.target.closest('[data-content-close]')) {
-                if (form.dataset.dirty === 'true') confirmAction('تغییرات ذخیره‌نشده هستند. فرم بسته شود؟', 'خروج از فرم').then(function (confirmed) { if (confirmed) { editor.close(); resetForm(); } });
-                else { editor.close(); resetForm(); }
-            }
+            if (event.target.closest('[data-content-close]')) return hideEditor(false);
             if (event.target.closest('[data-history-close]')) historyDialog.close();
             if (event.target.closest('[data-preview-close]')) previewDialog.close();
-            if (event.target.closest('[data-content-preview]')) { panel.querySelector('[data-preview-text]').textContent = form.elements.namedItem('body').value; previewDialog.showModal(); }
+            if (event.target.closest('[data-content-preview]')) { syncEditorBody(); panel.querySelector('[data-preview-text]').textContent = richEditor ? richEditor.getText() : form.elements.namedItem('body').value; previewDialog.showModal(); }
+            var editorTab = event.target.closest('[data-editor-tab]'); if (editorTab) return setEditorTab(editorTab.dataset.editorTab);
+            var editorCommand = event.target.closest('[data-editor-command]'); if (editorCommand) return runEditorCommand(editorCommand.dataset.editorCommand);
             if (event.target.matches('[data-content-select-all]')) panel.querySelectorAll('[data-content-select]').forEach(function (input) { input.checked = event.target.checked; });
             if (event.target.closest('[data-content-apply-bulk]')) applyBulk();
             if (event.target.matches('[data-content-select], [data-content-select-all]')) updateBulkCount();
@@ -843,12 +1086,23 @@
             finally { button.disabled = false; }
         }
         form.addEventListener('submit', save);
-        form.addEventListener('input', function () { form.dataset.dirty = 'true'; });
-        editor.addEventListener('cancel', function (event) {
-            if (form.dataset.dirty !== 'true') return;
-            event.preventDefault();
-            confirmAction('تغییرات ذخیره‌نشده هستند. فرم بسته شود؟', 'خروج از فرم').then(function (confirmed) { if (confirmed) { editor.close(); resetForm(); } });
+        form.addEventListener('input', function (event) { if (event.target.matches('input, textarea, select') && !event.target.matches('[name="body"]')) markEditorChanged(); });
+        form.addEventListener('change', function (event) { if (event.target.matches('select, input[type="datetime-local"]')) markEditorChanged(); });
+        panel.querySelector('[data-editor-heading]').addEventListener('change', function () {
+            if (!richEditor) return;
+            var value = this.value;
+            var chain = richEditor.chain().focus();
+            if (value === 'paragraph') chain.setParagraph().run(); else chain.toggleHeading({ level: Number(value) }).run();
         });
+        panel.querySelector('[data-editor-color]').addEventListener('input', function () { if (richEditor) richEditor.chain().focus().setColor(this.value).run(); });
+        panel.querySelector('[data-editor-direction]').addEventListener('change', function () {
+            panel.querySelector('[data-tiptap-root]').setAttribute('dir', this.value);
+            runEditorCommand(this.value === 'rtl' ? 'direction-rtl' : 'direction-ltr');
+        });
+        panel.querySelector('[data-editor-toolbar]').addEventListener('pointerdown', function (event) { if (event.target.closest('button')) event.preventDefault(); });
+        if (window.ModularCMSTiptap && !richEditor) {
+            richEditor = window.ModularCMSTiptap.create({ element: panel.querySelector('[data-tiptap-root]'), content: '<p></p>', onUpdate: markEditorChanged });
+        }
         panel.querySelector('[data-content-search]').addEventListener('input', function () { window.clearTimeout(panel._searchTimer); page = 1; panel._searchTimer = window.setTimeout(load, 250); });
         panel.querySelector('[data-content-status]').addEventListener('change', function () { page = 1; load(); });
         form.elements.namedItem('desired_status').addEventListener('change', function () { form.elements.namedItem('scheduled_at').required = this.value === 'scheduled'; });
@@ -859,5 +1113,11 @@
         panel.querySelectorAll('[data-content-kind]').forEach(function (tab) { tab.classList.toggle('is-active', tab.dataset.contentKind === kind); });
         panel.querySelector('[data-content-bulk-action]').addEventListener('change', function () { panel.querySelector('[data-content-apply-bulk]').textContent = this.value === 'delete_permanently' ? 'حذف دائمی' : 'اجرا'; });
         load();
+        if (history.state?.editorOpen && history.state.editorKind === kind) {
+            window.setTimeout(function () {
+                if (history.state?.editorId) edit(history.state.editorId);
+                else openCreate();
+            }, 0);
+        }
     }
 }());

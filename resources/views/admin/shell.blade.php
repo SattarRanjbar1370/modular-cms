@@ -9,8 +9,9 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="description" content="پوسته پنل مدیریت Modular CMS">
     <title data-page-document-title>داشبورد | {{ $cms['name'] }}</title>
-    <link rel="stylesheet" href="{{ asset('admin-assets/admin.css') }}">
-    <script defer src="{{ asset('admin-assets/admin.js') }}"></script>
+    <link rel="stylesheet" href="{{ asset('admin-assets/admin.css') }}?v={{ filemtime(public_path('admin-assets/admin.css')) }}">
+    <script defer src="{{ asset('admin-assets/tiptap-editor.js') }}?v={{ filemtime(public_path('admin-assets/tiptap-editor.js')) }}"></script>
+    <script defer src="{{ asset('admin-assets/admin.js') }}?v={{ filemtime(public_path('admin-assets/admin.js')) }}"></script>
 </head>
 <body>
 <div

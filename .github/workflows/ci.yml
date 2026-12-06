@@ -146,3 +146,23 @@ jobs:
           INSTALLER_DB_PASSWORD: modular_password
           BACKUP_DB_DATABASE: modular_cms_backup_test
         run: vendor/bin/phpunit --configuration=phpunit.mysql.xml --testdox --display-warnings --fail-on-warning
+
+  frontend-editor:
+    name: Local editor bundle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked frontend dependencies
+        run: npm ci
+      - name: Audit production frontend dependencies
+        run: npm audit --omit=dev
+      - name: Build local Tiptap editor
+        run: npm run build:editor
+      - name: Verify committed editor bundle
+        run: git diff --exit-code -- public/admin-assets/tiptap-editor.js

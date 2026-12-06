@@ -56,6 +56,13 @@ class ContentManagementTest extends TestCase
             ->assertSee('data-content-sort', false)
             ->assertSee('data-content-category-filter', false)
             ->assertSee('data-content-preview-dialog', false)
+            ->assertSee('data-content-editor-screen', false)
+            ->assertSee('data-tiptap-root', false)
+            ->assertSee('data-editor-tab="content"', false)
+            ->assertSee('data-editor-tab="details"', false)
+            ->assertSee('data-editor-tab="seo"', false)
+            ->assertSee('data-editor-tab="history"', false)
+            ->assertSee('admin-assets/tiptap-editor.js', false)
             ->assertSee('data-content-kind="categories"', false);
 
         $viewer = User::factory()->create();
