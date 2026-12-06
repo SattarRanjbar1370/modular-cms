@@ -89,6 +89,7 @@ class AdminShellTest extends TestCase
         $this->assertStringContainsString('sequence !== loadSequence', $script);
         $this->assertStringContainsString('data-list-page', $script);
         $this->assertStringContainsString('event.target.closest(\'[data-more-menu], [data-more-toggle]\')', $script);
+        $this->assertLessThan(strpos($script, 'history.replaceState'), strpos($script, 'var routes ='));
 
         $styles = file_get_contents(public_path('admin-assets/admin.css'));
         $this->assertStringContainsString('.theme-icon-dark { display: none; }', $styles);

@@ -20,7 +20,6 @@
     var scrollPositions = {};
     var currentRoute = 'dashboard';
     var historyIndex = Number.isInteger(history.state && history.state.adminIndex) ? history.state.adminIndex : 0;
-    history.replaceState({ ...(history.state || {}), adminRoute: routeFromUrl(), adminIndex: historyIndex }, '', window.location.href);
 
     try { permissionList = JSON.parse(shell.dataset.permissions || '[]'); } catch (error) { permissionList = []; }
 
@@ -34,6 +33,7 @@
         users: { title: 'کاربران', subtitle: 'مدیریت کاربران و سطوح دسترسی', permission: 'users.view' },
         settings: { title: 'تنظیمات', subtitle: 'تنظیمات مرکزی سایت و ماژول‌ها', permission: 'settings.view' }
     };
+    history.replaceState({ ...(history.state || {}), adminRoute: routeFromUrl(), adminIndex: historyIndex }, '', window.location.href);
 
     function on(eventName, callback) {
         eventListeners[eventName] = eventListeners[eventName] || [];
