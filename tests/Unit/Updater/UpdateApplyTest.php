@@ -84,8 +84,8 @@ final class UpdateApplyTest extends TestCase
 
     public function test_offline_verified_package_can_complete_an_update(): void
     {
-        $package = $this->createPackage('<?php return "after";');
-        $projectRoot = $this->prepareProject();
+        $package = $this->createPackage('<?php return "after";', '0.6.0');
+        $projectRoot = $this->prepareProject('0.6.0', 6);
         $this->pdo->exec('CREATE TABLE apply_items (id INT UNSIGNED NOT NULL AUTO_INCREMENT, name VARCHAR(100) NOT NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
         $this->pdo->exec("INSERT INTO apply_items (name) VALUES ('before')");
         [$verified, $states] = $this->acquirePackage($package, false);
@@ -101,8 +101,8 @@ final class UpdateApplyTest extends TestCase
 
     public function test_online_verified_package_can_complete_an_update(): void
     {
-        $package = $this->createPackage('<?php return "after";');
-        $projectRoot = $this->prepareProject();
+        $package = $this->createPackage('<?php return "after";', '0.6.0');
+        $projectRoot = $this->prepareProject('0.6.0', 6);
         $this->pdo->exec('CREATE TABLE apply_items (id INT UNSIGNED NOT NULL AUTO_INCREMENT, name VARCHAR(100) NOT NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
         $this->pdo->exec("INSERT INTO apply_items (name) VALUES ('before')");
         [$verified, $states] = $this->acquirePackage($package, true);
@@ -210,7 +210,7 @@ final class UpdateApplyTest extends TestCase
     {
         $states = new FileOperationStateStore($this->root.'/acquired-'.($online ? 'online' : 'offline').'-state');
         $validator = new ZipPackageValidator(new Ed25519SignatureVerifier(new ArrayTrustStore([new TrustedKey($package['keyId'], 'ed25519', $package['publicKey'])])), new ProtectedPathPolicy, new PackageLimits(10_000_000, 20_000_000, 100, 5_000_000));
-        $service = new PackageAcquisitionService(new ApplyFakeHttpTransport($package['zip']), $validator, new UpdateNoopDisk, $states, new FileOperationLock($this->root.'/acquire-'.bin2hex(random_bytes(3)).'.lock'), new NullAuditLogger, VersionCatalog::fromProjectRoot(dirname(__DIR__, 3)), $this->root.'/acquired-staging', $this->root, '8.4.0', '8.0.35', new PackageLimits(10_000_000, 20_000_000, 100, 5_000_000), EnvironmentPreflight::fromEvidence('0.5.0', true, '8.0.35'));
+        $service = new PackageAcquisitionService(new ApplyFakeHttpTransport($package['zip']), $validator, new UpdateNoopDisk, $states, new FileOperationLock($this->root.'/acquire-'.bin2hex(random_bytes(3)).'.lock'), new NullAuditLogger, VersionCatalog::fromProjectRoot(dirname(__DIR__, 3)), $this->root.'/acquired-staging', $this->root, '8.4.0', '8.0.35', new PackageLimits(10_000_000, 20_000_000, 100, 5_000_000), EnvironmentPreflight::fromEvidence($package['manifest']->sourceSchemaVersion(), true, '8.0.35'));
         if ($online) {
             $candidate = new ReleaseCandidate('1', 'v0.3.0', false, null, $package['manifest'], [], 'https://objects.githubusercontent.com/release.zip', filesize($package['zip']), 'release.zip');
 
@@ -239,10 +239,10 @@ final class UpdateApplyTest extends TestCase
         $limits = new PackageLimits(10_000_000, 20_000_000, 100, 5_000_000);
         $validator = new ZipPackageValidator(new Ed25519SignatureVerifier(new ArrayTrustStore([new TrustedKey($package['keyId'], 'ed25519', $package['publicKey'])])), new ProtectedPathPolicy, $limits);
 
-        return new BackupService($states, new FileOperationLock($this->root.'/backup-'.bin2hex(random_bytes(3)).'.lock'), new NullAuditLogger, new UpdateNoopDisk, $validator, new PdoDatabaseBackup, new BackupHealthChecker, new ProtectedPathPolicy, VersionCatalog::fromProjectRoot(dirname(__DIR__, 3)), EnvironmentPreflight::fromEvidence('0.5.0', true, '8.0.35'), $projectRoot, $projectRoot.'/backups-private');
+        return new BackupService($states, new FileOperationLock($this->root.'/backup-'.bin2hex(random_bytes(3)).'.lock'), new NullAuditLogger, new UpdateNoopDisk, $validator, new PdoDatabaseBackup, new BackupHealthChecker, new ProtectedPathPolicy, VersionCatalog::fromProjectRoot(dirname(__DIR__, 3)), EnvironmentPreflight::fromEvidence($package['verified']->manifest->sourceSchemaVersion(), true, '8.0.35'), $projectRoot, $projectRoot.'/backups-private');
     }
 
-    private function prepareProject(): string
+    private function prepareProject(string $schemaVersion = '0.5.0', int $schemaSqlLevel = 5): string
     {
         $projectRoot = $this->root.'/project-'.bin2hex(random_bytes(3));
         mkdir($projectRoot.'/app', 0700, true);
@@ -250,13 +250,13 @@ final class UpdateApplyTest extends TestCase
         mkdir($projectRoot.'/config', 0700, true);
         file_put_contents($projectRoot.'/app/Example.php', '<?php return "before";');
         file_put_contents($projectRoot.'/.env', 'base64:unchanged');
-        file_put_contents($projectRoot.'/config/version.php', "<?php return ['product_id' => 'modular-cms', 'product_name' => 'Modular CMS', 'core' => '0.2.0-dev', 'schema' => '0.5.0', 'schema_sql_level' => 5, 'installer' => '3.3.0', 'updater' => '4.1.0', 'modules' => '0.2.0', 'themes' => '0.0.0'];");
+        file_put_contents($projectRoot.'/config/version.php', "<?php return ['product_id' => 'modular-cms', 'product_name' => 'Modular CMS', 'core' => '0.2.0-dev', 'schema' => '{$schemaVersion}', 'schema_sql_level' => {$schemaSqlLevel}, 'installer' => '3.3.0', 'updater' => '4.1.0', 'modules' => '0.2.0', 'themes' => '0.0.0'];");
 
         return $projectRoot;
     }
 
     /** @return array{verified:VerifiedPackage,operationId:string,zip:string,keyId:string,publicKey:string} */
-    private function createPackage(string $content): array
+    private function createPackage(string $content, string $schemaVersion = '0.5.0'): array
     {
         $keyPair = sodium_crypto_sign_keypair();
         $keyId = 'apply-'.bin2hex(random_bytes(3));
@@ -269,8 +269,8 @@ final class UpdateApplyTest extends TestCase
             'minimum_updater_version' => '4.1.0',
             'required_php_extensions' => ['openssl', 'sodium', 'zip'],
             'compatible_database_versions' => ['*'],
-            'source_schema_version' => '0.5.0',
-            'target_schema_version' => '0.5.0',
+            'source_schema_version' => $schemaVersion,
+            'target_schema_version' => $schemaVersion,
             'release_date' => '2026-12-01T00:00:00+00:00',
             'changelog' => 'Apply test.',
             'files' => [['path' => 'app/Example.php', 'size' => strlen($content), 'sha256' => hash('sha256', $content)]],

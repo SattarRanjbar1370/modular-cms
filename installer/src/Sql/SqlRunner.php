@@ -166,14 +166,27 @@ final class SqlRunner
 
     private function skipIfAlreadyApplied(PDO $pdo, int $version, string $statement): bool
     {
-        if (! in_array($version, [4, 5], true)) {
+        $statement = trim($statement);
+        if ($version === 6 && preg_match('/\ACREATE\s+TABLE\s+`?content_slug_redirects`?\s*\(/i', $statement) === 1) {
+            return $this->tableExists($pdo, 'content_slug_redirects')
+                && $this->preflight->missingForVersion($pdo, 6) === [];
+        }
+        if (! in_array($version, [4, 5, 6], true)) {
             return false;
         }
-        if (preg_match('/\AALTER\s+TABLE\s+`?(posts|pages|modules)`?\s+ADD\s+COLUMN\s+`?([a-zA-Z0-9_]+)`?/i', trim($statement), $matches) !== 1) {
+        if (preg_match('/\AALTER\s+TABLE\s+`?(posts|pages|modules|categories|tags)`?\s+ADD\s+COLUMN\s+`?([a-zA-Z0-9_]+)`?/i', $statement, $matches) !== 1) {
             return false;
         }
 
         return $this->columnExists($pdo, $matches[1], $matches[2]);
+    }
+
+    private function tableExists(PDO $pdo, string $table): bool
+    {
+        $statement = $pdo->prepare('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :table_name');
+        $statement->execute(['table_name' => $table]);
+
+        return (int) $statement->fetchColumn() > 0;
     }
 
     private function columnExists(PDO $pdo, string $table, string $column): bool
