@@ -23,6 +23,16 @@
     var editorToolsBreakpoint = window.matchMedia('(max-width: 760px)');
     function syncEditorToolMenus() { document.querySelectorAll('[data-editor-toolbar] .editor-overflow-menu').forEach(function (menu) { menu.open = !editorToolsBreakpoint.matches; }); }
     editorToolsBreakpoint.addEventListener('change', syncEditorToolMenus);
+    document.addEventListener('pointerdown', function (event) {
+        if (!editorToolsBreakpoint.matches) return;
+        document.querySelectorAll('[data-editor-toolbar] .editor-overflow-menu[open]').forEach(function (menu) {
+            if (!menu.contains(event.target)) menu.open = false;
+        });
+    });
+    document.addEventListener('keydown', function (event) {
+        if (event.key !== 'Escape' || !editorToolsBreakpoint.matches) return;
+        document.querySelectorAll('[data-editor-toolbar] .editor-overflow-menu[open]').forEach(function (menu) { menu.open = false; });
+    });
 
     try { permissionList = JSON.parse(shell.dataset.permissions || '[]'); } catch (error) { permissionList = []; }
 

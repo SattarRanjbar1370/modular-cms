@@ -435,12 +435,15 @@ h2 { margin-bottom: 8px; font-size: 19px; letter-spacing: -.03em; }
 .tiptap-prose th, .tiptap-prose td { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
 .tiptap-prose pre { max-width: 100%; }
 .editor-toolbar { display: flex; min-width: 0; max-width: 100%; flex-wrap: wrap; overflow: visible; }
-.toolbar-main-group, .toolbar-tool-group { display: flex; min-width: 0; align-items: center; gap: 5px; }
+.toolbar-main-group, .toolbar-tool-group, .toolbar-button-group { display: flex; min-width: 0; align-items: center; gap: 5px; }
 .toolbar-main-group { flex: 0 1 auto; }
+.toolbar-button-group { flex: 0 0 auto; gap: 2px; }
+.toolbar-button-group + .toolbar-button-group { border-inline-start: 1px solid var(--admin-border); padding-inline-start: 6px; }
 .toolbar-tool-group { flex: 0 0 auto; border-inline-start: 1px solid var(--admin-border); padding-inline-start: 7px; }
 .editor-toolbar > button { display: inline-grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; padding: 0; }
-.editor-toolbar > button svg, .editor-overflow-menu summary svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.editor-toolbar button svg, .editor-overflow-menu summary svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .editor-toolbar > button svg circle, .editor-toolbar > button svg rect { fill: none; }
+.editor-overflow-menu summary svg circle { fill: currentColor; stroke: none; }
 .editor-toolbar .toolbar-mark { font-family: Arial, sans-serif; font-size: 15px; }
 .editor-toolbar .toolbar-mark strong { font-weight: 800; }
 .editor-toolbar .toolbar-mark em { font-style: italic; }
@@ -462,7 +465,9 @@ h2 { margin-bottom: 8px; font-size: 19px; letter-spacing: -.03em; }
     .content-editor-actions > button { min-width: 0; min-height: 38px; padding-inline: 9px; white-space: nowrap; font-size: 11px; }
     .content-editor-heading .secondary-button { padding-inline: 9px; white-space: nowrap; }
     .editor-toolbar { top: 136px; gap: 6px; padding: 7px; }
-    .toolbar-main-group { width: 100%; flex: 1 1 100%; justify-content: space-between; gap: 2px; }
+    .toolbar-main-group { width: 100%; flex: 1 1 100%; justify-content: space-between; gap: 3px; }
+    .toolbar-button-group { gap: 1px; }
+    .toolbar-button-group + .toolbar-button-group { padding-inline-start: 4px; }
     .editor-toolbar > button { width: 34px; height: 34px; flex-basis: 34px; }
     .editor-overflow-menu { display: block; }
     .editor-overflow-menu summary { display: inline-flex; min-height: 34px; align-items: center; gap: 6px; border: 1px solid var(--admin-border); border-radius: 9px; background: var(--admin-panel); padding: 0 10px; color: var(--admin-muted); font-size: 11px; list-style: none; cursor: pointer; }
