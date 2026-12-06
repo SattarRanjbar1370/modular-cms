@@ -7,6 +7,7 @@ use App\Enums\ContentStatus;
 use App\Models\Page;
 use App\Models\Post;
 use Generator;
+use Illuminate\Support\Carbon;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SeoService
@@ -49,6 +50,7 @@ class SeoService
         $siteTitle = (string) $this->site->get('site.title', 'Modular CMS');
         $siteUrl = $this->siteUrl();
         $datePublished = $content->published_at?->toIso8601String();
+        $dateModified = $this->publishedModifiedAt($content);
 
         if ($content instanceof Post) {
             return array_filter([
@@ -58,7 +60,7 @@ class SeoService
                 'description' => $metadata['og_description'],
                 'mainEntityOfPage' => $metadata['canonical'],
                 'datePublished' => $datePublished,
-                'dateModified' => $datePublished,
+                'dateModified' => $dateModified,
                 'image' => $metadata['og_image'],
                 'publisher' => ['@type' => 'Organization', 'name' => $siteTitle, 'url' => $siteUrl],
             ], static fn (mixed $value): bool => $value !== null && $value !== '');
@@ -71,6 +73,7 @@ class SeoService
             'description' => $metadata['og_description'],
             'url' => $metadata['canonical'],
             'datePublished' => $datePublished,
+            'dateModified' => $dateModified,
             'isPartOf' => ['@type' => 'WebSite', 'name' => $siteTitle, 'url' => $siteUrl],
         ], static fn (mixed $value): bool => $value !== null && $value !== '');
     }
@@ -111,8 +114,9 @@ class SeoService
                         continue;
                     }
                     echo '<url><loc>'.htmlspecialchars($metadata['canonical'], ENT_XML1 | ENT_QUOTES, 'UTF-8').'</loc>';
-                    if ($content->published_at) {
-                        echo '<lastmod>'.$content->published_at->toAtomString().'</lastmod>';
+                    $lastModified = $this->publishedModifiedAt($content);
+                    if ($lastModified !== null) {
+                        echo '<lastmod>'.$lastModified.'</lastmod>';
                     }
                     echo '</url>';
                 }
@@ -160,6 +164,20 @@ class SeoService
         return filter_var($configured, FILTER_VALIDATE_URL) && in_array($scheme, ['http', 'https'], true)
             ? $configured
             : rtrim((string) config('app.url', 'http://localhost'), '/');
+    }
+
+    private function publishedModifiedAt(Post|Page $content): ?string
+    {
+        $modifiedAt = $content->publicPayload()['modified_at'] ?? null;
+        if (is_string($modifiedAt) && $modifiedAt !== '') {
+            try {
+                return Carbon::parse($modifiedAt)->toIso8601String();
+            } catch (\Throwable) {
+                // Legacy or malformed snapshots fall back to their publication time.
+            }
+        }
+
+        return $content->published_at?->toIso8601String();
     }
 
     private function sameSite(string $url): bool

@@ -18,6 +18,8 @@
 
 آدرس سایت از `site.url` معتبر و در نبود آن از `APP_URL` می‌آید. برای رفتار canonical و sitemap، `site.url` باید URL عمومی اصلی سایت باشد. تصویر OG این مرحله با URL مطلق HTTP(S) یا مسیر محلی ریشه‌دار تعیین می‌شود؛ انتخابگر رسانه در ۵.۴ ارائه خواهد شد.
 
+تاریخ `lastmod` و `dateModified` از timestamp داخل snapshot منتشرشده خوانده می‌شود. در نتیجه ویرایش پیش‌نویس بعدی، تا زمان انتشار مجدد، تاریخ و محتوای عمومی sitemap/JSON-LD را تغییر نمی‌دهد. Snapshotهای قدیمی که timestamp ندارند از `published_at` استفاده می‌کنند.
+
 ## دیتابیس و ارتقا
 
 Migration لاراول و SQL نسخه مستقل `database/versions/0006_seo_and_slug_redirects.sql` افزایشی هستند. نسخه‌های 0001 تا 0005 تغییر نکرده‌اند. schema در `config/version.php` سطح SQL شماره ۶ را ثبت می‌کند. archive SEO دسته‌بندی/برچسب آماده ذخیره است، ولی route عمومی این archiveها در محدوده این مرحله نیست.

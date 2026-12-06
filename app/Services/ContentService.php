@@ -594,6 +594,7 @@ class ContentService
     private function snapshot(Post|Page $content): array
     {
         $snapshot = [
+            'modified_at' => now()->toIso8601String(),
             'title' => $content->title,
             'slug' => $content->slug,
             'body' => $content->body,

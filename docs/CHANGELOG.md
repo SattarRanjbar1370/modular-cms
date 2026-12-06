@@ -1,5 +1,16 @@
 # تغییرات
 
+## Unreleased — Phase 5.3.4 Content Acceptance — 2026-12-06
+
+### Fixed
+
+- تاریخ `lastmod` در sitemap و `dateModified` در JSON-LD اکنون از snapshot منتشرشده می‌آید؛ ویرایش‌های پیش‌نویس تاریخ عمومی را جلو نمی‌برند.
+- تست پذیرش round-trip شامل جدول، جهت RTL و رنگ مجاز را به خروجی عمومی افزود.
+
+### Deferred
+
+- صفحات عمومی archive دسته‌بندی و برچسب به محدوده طراحی قالب در فاز ۶ افزوده شدند.
+
 ## Unreleased — Phase 5.3.3 SEO Management — 2026-12-06
 
 ### Added

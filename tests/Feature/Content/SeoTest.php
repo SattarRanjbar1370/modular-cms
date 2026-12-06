@@ -3,6 +3,7 @@
 namespace Tests\Feature\Content;
 
 use App\Models\Agent;
+use App\Models\Post;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\ApiTokenService;
@@ -10,6 +11,7 @@ use App\Services\OwnershipService;
 use Database\Seeders\CoreSettingsSeeder;
 use Database\Seeders\IdentitySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class SeoTest extends TestCase
@@ -94,7 +96,8 @@ class SeoTest extends TestCase
         ])->assertOk();
         $this->get('/pages/public-about')->assertOk()
             ->assertSee('صفحه عمومی درباره ما', false)
-            ->assertSee('"@type":"WebPage"', false);
+            ->assertSee('"@type":"WebPage"', false)
+            ->assertSee('"dateModified":', false);
         $sitemap = $this->get('/sitemap.xml')->streamedContent();
         $this->assertStringContainsString('https://seo.example.test/pages/public-about', $sitemap);
         $this->withToken($token)->putJson('/api/v1/settings/site.active', ['value' => false])->assertOk();
@@ -149,6 +152,50 @@ class SeoTest extends TestCase
         $this->withToken($agentToken)->putJson('/api/v1/categories/'.$category->json('data.id'), [
             'meta_title' => 'تغییر غیرمجاز',
         ])->assertForbidden();
+    }
+
+    public function test_published_modified_time_tracks_only_the_public_snapshot(): void
+    {
+        [, $token] = $this->ownerToken();
+        $this->travelTo(now()->startOfDay());
+        $created = $this->withToken($token)->postJson('/api/v1/posts', [
+            'title' => 'زمان انتشار',
+            'slug' => 'modified-date',
+            'body' => '<table><tbody><tr><td dir="rtl" style="color: #14d6c3; text-align: right">متن</td></tr></tbody></table>',
+        ])->assertCreated();
+        $published = $this->withToken($token)->postJson('/api/v1/posts/'.$created->json('data.id').'/transition', [
+            'status' => 'published',
+            'lock_version' => $created->json('data.lock_version'),
+        ])->assertOk();
+        $firstModified = Post::query()->findOrFail($created->json('data.id'))->published_snapshot['modified_at'];
+
+        $this->assertIsString($firstModified);
+        $this->get('/posts/modified-date')->assertOk()
+            ->assertSee('dir="rtl"', false)
+            ->assertSee('color: #14d6c3', false)
+            ->assertSee('<table>', false)
+            ->assertSee('"dateModified":"'.$firstModified.'"', false);
+        $this->assertStringContainsString('<lastmod>'.Carbon::parse($firstModified)->toAtomString().'</lastmod>', $this->get('/sitemap.xml')->streamedContent());
+
+        $this->travel(1)->days();
+        $updated = $this->withToken($token)->putJson('/api/v1/posts/'.$created->json('data.id'), [
+            'body' => '<p>Draft only</p>',
+            'lock_version' => $published->json('data.lock_version'),
+        ])->assertOk();
+        $this->assertSame('pending_review', $updated->json('data.status'));
+        $this->get('/posts/modified-date')->assertOk()->assertSee('"dateModified":"'.$firstModified.'"', false)->assertDontSee('Draft only');
+        $this->assertStringContainsString('<lastmod>'.Carbon::parse($firstModified)->toAtomString().'</lastmod>', $this->get('/sitemap.xml')->streamedContent());
+
+        $republished = $this->withToken($token)->postJson('/api/v1/posts/'.$created->json('data.id').'/transition', [
+            'status' => 'published',
+            'lock_version' => $updated->json('data.lock_version'),
+        ])->assertOk();
+        $republishedModified = Post::query()->findOrFail($created->json('data.id'))->published_snapshot['modified_at'];
+        $this->assertNotSame($firstModified, $republishedModified);
+        $this->get('/posts/modified-date')->assertOk()->assertSee('"dateModified":"'.$republishedModified.'"', false)->assertSee('Draft only');
+        $this->assertStringContainsString('<lastmod>'.Carbon::parse($republishedModified)->toAtomString().'</lastmod>', $this->get('/sitemap.xml')->streamedContent());
+
+        $this->travelBack();
     }
 
     /** @return array{User, string} */
