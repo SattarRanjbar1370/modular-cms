@@ -47,7 +47,7 @@ class ContentHardeningTest extends TestCase
         $this->requestWithToken($issued['plain_text_token'])->getJson('/api/v1/posts/'.$second->getKey())->assertForbidden();
     }
 
-    public function test_slug_change_keeps_old_snapshot_url_until_publish_and_then_applies_clear_404_policy(): void
+    public function test_slug_change_keeps_old_snapshot_url_until_publish_then_redirects_permanently(): void
     {
         [$owner, $token] = $this->ownerToken();
         $post = app(ContentService::class)->createPost($owner, [
@@ -77,7 +77,7 @@ class ContentHardeningTest extends TestCase
 
         $post = app(ContentService::class)->transitionPost($owner, $post, 'published', ['lock_version' => $post->lock_version]);
         $this->get('/posts/canonical-new')->assertOk()->assertSee('Unpublished body');
-        $this->get('/posts/canonical-old')->assertNotFound();
+        $this->get('/posts/canonical-old')->assertStatus(301)->assertHeader('Location', route('public.posts.show', ['slug' => 'canonical-new']));
         $this->assertNotNull($token);
     }
 

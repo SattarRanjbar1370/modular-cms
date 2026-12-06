@@ -120,14 +120,14 @@ class PackageAcquisitionTest extends TestCase
         $package = $this->createPackage();
 
         try {
-            $this->service($package, null, null, new EnvironmentPreflight('0.5.0', true))->acquireOffline($package['zip']);
+            $this->service($package, null, null, new EnvironmentPreflight('0.6.0', true))->acquireOffline($package['zip']);
             $this->fail('A package was accepted without database version evidence.');
         } catch (PackageAcquisitionException) {
             $this->assertTrue(true);
         }
 
         $this->expectException(PackageAcquisitionException::class);
-        $this->service($package, null, '8.0.35', new EnvironmentPreflight('0.5.0', false))->acquireOffline($package['zip']);
+        $this->service($package, null, '8.0.35', new EnvironmentPreflight('0.6.0', false))->acquireOffline($package['zip']);
     }
 
     /** @param array<string, string> $options @return array{zip: string, manifest: ReleaseManifest, keyId: string} */
@@ -147,7 +147,7 @@ class PackageAcquisitionTest extends TestCase
             'minimum_updater_version' => '4.1.0',
             'required_php_extensions' => ['openssl', 'sodium', 'zip'],
             'compatible_database_versions' => ['*'],
-            'source_schema_version' => '0.5.0',
+            'source_schema_version' => '0.6.0',
             'target_schema_version' => '0.6.0',
             'release_date' => '2026-12-01T00:00:00+00:00',
             'changelog' => 'Test package.',
@@ -177,7 +177,7 @@ class PackageAcquisitionTest extends TestCase
     private function service(array $package, ?string $keyId = null, ?string $databaseVersion = '8.0.35', ?EnvironmentPreflight $preflight = null): PackageAcquisitionService
     {
         $keyId ??= $package['keyId'];
-        $preflight ??= EnvironmentPreflight::fromEvidence('0.5.0', true, '8.0.35');
+        $preflight ??= EnvironmentPreflight::fromEvidence('0.6.0', true, '8.0.35');
 
         return new PackageAcquisitionService(new PackageFakeHttpTransport($package['zip']), new ZipPackageValidator(new Ed25519SignatureVerifier(new ArrayTrustStore([new TrustedKey($keyId, 'ed25519', $package['publicKey'])])), new ProtectedPathPolicy, new PackageLimits(10_000_000, 20_000_000, 100, 5_000_000)), new PackageNoopDisk, new FileOperationStateStore($this->root.'/state'), new FileOperationLock($this->root.'/operation.lock'), new PackageAuditLogger, VersionCatalog::fromProjectRoot(dirname(__DIR__, 3)), $this->root.'/staging', dirname(__DIR__, 3), '8.4.0', $databaseVersion, new PackageLimits(10_000_000, 20_000_000, 100, 5_000_000), $preflight);
     }
