@@ -27,6 +27,8 @@
         dashboard: { title: 'داشبورد', subtitle: 'نمای کلی وضعیت سایت و دسترسی سریع به بخش‌های مدیریتی', permission: null },
         posts: { title: 'مطالب', subtitle: 'مدیریت و انتشار مطالب سایت', permission: 'posts.view' },
         pages: { title: 'صفحات', subtitle: 'مدیریت صفحات مستقل و ثابت سایت', permission: 'pages.view' },
+        categories: { title: 'دسته‌بندی‌ها', subtitle: 'سازمان‌دهی سلسله‌مراتبی مطالب', permission: 'categories.view' },
+        tags: { title: 'برچسب‌ها', subtitle: 'مدیریت برچسب‌های مطالب', permission: 'tags.view' },
         media: { title: 'رسانه', subtitle: 'مدیریت تصاویر و فایل‌های رسانه‌ای', permission: 'media.view' },
         comments: { title: 'دیدگاه‌ها', subtitle: 'بررسی و مدیریت دیدگاه‌های کاربران', permission: 'comments.view' },
         messages: { title: 'پیام‌ها', subtitle: 'صندوق پیام‌ها در زیرساخت پنل آماده اتصال است', permission: 'messages.view' },
@@ -118,6 +120,10 @@
             var identityTemplate = document.querySelector('[data-identity-template]');
             content.innerHTML = identityTemplate ? identityTemplate.innerHTML : '<section class="panel-card"><p>بخش مدیریت هویت در دسترس نیست.</p></section>';
             initializeIdentity(content.querySelector('[data-identity-panel]'));
+        } else if (['posts', 'pages', 'categories', 'tags'].includes(route)) {
+            var contentTemplate = document.querySelector('[data-content-template]');
+            content.innerHTML = contentTemplate ? contentTemplate.innerHTML : '<section class="panel-card"><p>مدیریت محتوا در دسترس نیست.</p></section>';
+            initializeContent(content.querySelector('[data-content-panel]'), route);
         } else {
             content.innerHTML = '<section class="panel-card module-placeholder"><div class="placeholder-mark" aria-hidden="true">⌁</div><span class="eyebrow">زیرساخت آماده است</span><h2>ماژول «' + definition.title + '» در مرحله بعد تکمیل می‌شود</h2><p>ناوبری، احراز هویت، مجوزها و پوسته واکنش‌گرا برای این بخش آماده است. عملیات تخصصی این ماژول خارج از محدوده فاز ۵.۱ است.</p><button class="secondary-button" type="button" data-admin-route="dashboard">بازگشت به داشبورد</button></section>';
         }
@@ -497,5 +503,361 @@
             if (form) form.dataset.dirty = 'true';
         });
         loadTab('users');
+    }
+
+    function initializeContent(panel, initialKind) {
+        if (!panel) return;
+        var base = panel.dataset.apiBase;
+        var csrf = panel.dataset.csrf;
+        var results = panel.querySelector('[data-content-results]');
+        var editor = panel.querySelector('[data-content-editor]');
+        var form = panel.querySelector('[data-content-form]');
+        var historyDialog = panel.querySelector('[data-content-history]');
+        var previewDialog = panel.querySelector('[data-content-preview-dialog]');
+        var kind = initialKind;
+        var page = 1;
+        var sequence = 0;
+        var records = [];
+        var editing = null;
+        var listMeta = {};
+        var taxonomyLoaded = false;
+        var taxonomyOptions = { categories: [], tags: [] };
+        var pageOptionsLoaded = false;
+        var pageOptions = [];
+        var can = function (permission) { return permissionList.indexOf(permission) !== -1; };
+        var isTaxonomy = function () { return kind === 'categories' || kind === 'tags'; };
+        var escape = function (value) { return String(value == null ? '' : value).replace(/[&<>"']/g, function (char) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[char]; }); };
+        var label = function (key) { return ({ posts: 'مطلب', pages: 'صفحه', categories: 'دسته‌بندی', tags: 'برچسب' })[key]; };
+        var stateLabel = function (state) { return ({ draft: 'پیش‌نویس', pending_review: 'در انتظار بررسی', approved: 'تأییدشده', scheduled: 'زمان‌بندی‌شده', published: 'منتشرشده', archived: 'بایگانی' })[state] || state || '—'; };
+
+        async function api(path, options) {
+            options = options || {};
+            var headers = { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf };
+            if (options.body) headers['Content-Type'] = 'application/json';
+            var response = await fetch(base + path, { method: options.method || 'GET', credentials: 'same-origin', headers: headers, body: options.body ? JSON.stringify(options.body) : undefined });
+            var data = await response.json().catch(function () { return {}; });
+            if (!response.ok) throw new Error(data.message || Object.values(data.errors || {}).flat()[0] || 'درخواست انجام نشد.');
+            return data;
+        }
+        function toastError(error) { toast(error.message || 'خطا در اجرای درخواست.', { type: 'error', persistent: true }); }
+        function queryString() {
+            var params = new URLSearchParams({ page: String(page), per_page: '20' });
+            var search = panel.querySelector('[data-content-search]').value.trim();
+            var status = panel.querySelector('[data-content-status]').value;
+            if (search) params.set('q', search);
+            if (status && !isTaxonomy()) params.set('status', status);
+            var sort = panel.querySelector('[data-content-sort]').value.split(':');
+            params.set('sort', sort[0]);
+            params.set('direction', sort[1]);
+            if (kind === 'posts') {
+                var categoryId = panel.querySelector('[data-content-category-filter]').value;
+                var tagId = panel.querySelector('[data-content-tag-filter]').value;
+                if (categoryId) params.set('category_id', categoryId);
+                if (tagId) params.set('tag_id', tagId);
+            }
+            if (panel.querySelector('[data-content-trash]').checked && !isTaxonomy()) params.set('trashed', '1');
+            return '?' + params.toString();
+        }
+        function setLoading() {
+            results.innerHTML = '<div class="content-loading"><span class="loading-spinner"></span> در حال دریافت اطلاعات…</div>';
+        }
+        function actionButton(action, text, id, extra) {
+            return '<button type="button" class="mini-button" data-content-action="' + action + '" data-id="' + id + '"' + (extra ? ' data-extra="' + escape(extra) + '"' : '') + '>' + text + '</button>';
+        }
+        function renderTaxonomy() {
+            var canEdit = can(kind + '.create') || can(kind + '.update');
+            var rows = records.map(function (item) {
+                var parent = item.parent_name || (item.parent_id ? records.find(function (record) { return record.id === item.parent_id; })?.name : null);
+                var actions = (can(kind + '.update') ? actionButton('edit-taxonomy', 'ویرایش', item.id) : '') + (can(kind + '.delete') ? actionButton('delete-taxonomy', 'حذف', item.id) : '');
+                return '<tr><td>' + escape(item.name) + '</td><td dir="ltr">' + escape(item.slug) + '</td><td>' + escape(item.description || '—') + '</td><td>' + escape(parent || '—') + '</td><td>' + Number(item.posts_count || 0) + '</td><td>' + actions + '</td></tr>';
+            });
+            results.innerHTML = '<div class="content-list-head"><h2>' + label(kind) + 'ها</h2><span>' + Number(listMeta.total || 0) + ' مورد</span></div>' + (records.length ? '<div class="content-table-wrap"><table class="content-table"><thead><tr><th>عنوان</th><th>نامک</th><th>توضیحات</th><th>والد</th><th>مطالب مرتبط</th><th>عملیات</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>' : '<div class="panel-card empty-state">موردی برای نمایش وجود ندارد.</div>') + pagerHtml();
+            panel.querySelector('[data-content-create]').hidden = !can(kind + '.create');
+            panel.querySelector('[data-content-filters]').classList.add('is-taxonomy');
+            panel.querySelector('[data-content-status]').hidden = true;
+            panel.querySelector('[data-content-sort]').hidden = true;
+            panel.querySelector('[data-content-category-filter]').hidden = true;
+            panel.querySelector('[data-content-tag-filter]').hidden = true;
+            panel.querySelector('[data-content-trash]').closest('label').hidden = true;
+            panel.querySelector('[data-content-bulk]').hidden = true;
+        }
+        function renderContent() {
+            var trash = panel.querySelector('[data-content-trash]').checked;
+            var rows = records.map(function (item) {
+                var permission = kind === 'posts' ? 'posts.' : 'pages.';
+                var controls = can(permission + 'update-own') || can(permission + 'update') || can(permission + 'update-others') ? actionButton('edit', 'ویرایش', item.id) : '';
+                controls += actionButton('preview', 'پیش‌نمایش', item.id);
+                if (can(permission + 'revisions-view')) controls += actionButton('history', 'تاریخچه', item.id);
+                if (!trash && can(permission + 'create')) controls += actionButton('duplicate', 'تکثیر', item.id);
+                if (trash && can(permission + 'restore')) controls += actionButton('restore', 'بازیابی', item.id);
+                if (trash && can(permission + 'force-delete')) controls += actionButton('force-delete', 'حذف دائمی', item.id);
+                if (!trash && can(permission + 'delete')) controls += actionButton('trash', 'زباله‌دان', item.id);
+                var titleText = item.title || 'بدون عنوان';
+                return '<tr><td><input type="checkbox" data-content-select value="' + item.id + '" aria-label="انتخاب ' + escape(titleText) + '"></td><td><strong>' + escape(titleText) + '</strong><small dir="ltr">' + escape(item.slug || '') + '</small></td><td><span class="content-status">' + escape(stateLabel(item.status)) + '</span></td><td>' + escape(item.updated_at || item.created_at || '—') + '</td><td class="content-row-actions">' + controls + '</td></tr>';
+            });
+            var mobile = records.map(function (item) {
+                return '<article class="content-mobile-card"><header><label><input type="checkbox" data-content-select value="' + item.id + '"> انتخاب</label><span class="content-status">' + escape(stateLabel(item.status)) + '</span></header><h3>' + escape(item.title || 'بدون عنوان') + '</h3><small dir="ltr">' + escape(item.slug || '') + '</small><div class="content-row-actions">' + (rows.find(function (row) { return row.includes('value="' + item.id + '"'); }) || '').replace(/^.*?<td class="content-row-actions">/, '').replace(/<\/td><\/tr>$/, '') + '</div></article>';
+            });
+            results.innerHTML = '<div class="content-list-head"><h2>' + label(kind) + 'ها</h2><span>' + Number(listMeta.total || 0) + ' مورد</span></div>' + (records.length ? '<div class="content-table-wrap"><table class="content-table"><thead><tr><th><input type="checkbox" data-content-select-all aria-label="انتخاب همه این صفحه"></th><th>عنوان</th><th>وضعیت</th><th>آخرین تغییر</th><th>عملیات</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div><div class="content-mobile-list">' + mobile.join('') + '</div>' : '<div class="panel-card empty-state">موردی برای نمایش وجود ندارد.</div>') + pagerHtml();
+            panel.querySelector('[data-content-create]').hidden = !can(kind + 's.create') && !can(kind + '.create');
+            panel.querySelector('[data-content-filters]').classList.remove('is-taxonomy');
+            panel.querySelector('[data-content-status]').hidden = false;
+            panel.querySelector('[data-content-sort]').hidden = false;
+            panel.querySelector('[data-content-category-filter]').hidden = kind !== 'posts' || !can('categories.view');
+            panel.querySelector('[data-content-tag-filter]').hidden = kind !== 'posts' || !can('tags.view');
+            panel.querySelector('[data-content-trash]').closest('label').hidden = false;
+            panel.querySelector('[data-content-bulk]').hidden = trash || records.length === 0;
+            panel.querySelectorAll('[data-content-bulk-action] option[value]').forEach(function (option) {
+                var required = { trash: 'delete', restore: 'restore', delete_permanently: 'force-delete', publish: 'publish' }[option.value];
+                var canEdit = can(kind + '.update') || can(kind + '.update-own') || can(kind + '.update-others');
+                option.hidden = required ? !can(kind + '.' + required) : option.value === 'draft' ? !canEdit : false;
+            });
+            updateBulkCount();
+        }
+        function pagerHtml() {
+            if (!listMeta.last_page || listMeta.last_page < 2) return '';
+            return '<nav class="content-pagination" aria-label="صفحه‌بندی"><button class="mini-button" type="button" data-content-page="' + Math.max(1, listMeta.current_page - 1) + '"' + (listMeta.current_page <= 1 ? ' disabled' : '') + '>قبلی</button><span>صفحه ' + listMeta.current_page + ' از ' + listMeta.last_page + '</span><button class="mini-button" type="button" data-content-page="' + Math.min(listMeta.last_page, listMeta.current_page + 1) + '"' + (listMeta.current_page >= listMeta.last_page ? ' disabled' : '') + '>بعدی</button></nav>';
+        }
+        function updateBulkCount() {
+            var selected = panel.querySelectorAll('[data-content-select]:checked').length;
+            panel.querySelector('[data-content-selected]').textContent = selected + ' مورد انتخاب شده';
+            panel.querySelector('[data-content-apply-bulk]').disabled = selected === 0;
+        }
+        async function load() {
+            var current = ++sequence;
+            setLoading();
+            try {
+                if (kind === 'posts' && !taxonomyLoaded) await loadTaxonomies();
+                var response = await api('/' + kind + queryString());
+                if (current !== sequence || !panel.isConnected) return;
+                records = response.data || [];
+                listMeta = response.meta || {};
+                if (isTaxonomy()) renderTaxonomy(); else renderContent();
+            } catch (error) { if (current === sequence) { results.innerHTML = '<div class="panel-card empty-state">' + escape(error.message) + '</div>'; } }
+        }
+        async function loadTaxonomies() {
+            var requests = [];
+            if (can('categories.view')) requests.push(api('/categories?per_page=100').then(function (response) { taxonomyOptions.categories = response.data || []; }));
+            if (can('tags.view')) requests.push(api('/tags?per_page=100').then(function (response) { taxonomyOptions.tags = response.data || []; }));
+            await Promise.all(requests);
+            ['categories', 'tags'].forEach(function (taxonomy) {
+                var name = taxonomy === 'categories' ? 'category' : 'tag';
+                var listSelect = panel.querySelector('[data-content-' + name + '-filter]');
+                var formSelect = form.elements.namedItem(taxonomy === 'categories' ? 'category_ids' : 'tag_ids');
+                taxonomyOptions[taxonomy].forEach(function (item) {
+                    var option = document.createElement('option');
+                    option.value = item.id;
+                    option.textContent = item.name;
+                    listSelect.appendChild(option);
+                    formSelect.appendChild(option.cloneNode(true));
+                });
+            });
+            taxonomyLoaded = true;
+        }
+        async function loadParentOptions() {
+            var select = form.elements.namedItem('parent_id');
+            var options = [];
+            if (kind === 'categories') {
+                var categories = await api('/categories?per_page=100');
+                options = categories.data || [];
+            } else if (kind === 'pages') {
+                if (!pageOptionsLoaded) {
+                    var pages = await api('/pages?per_page=100');
+                    pageOptions = pages.data || [];
+                    pageOptionsLoaded = true;
+                }
+                options = pageOptions;
+            }
+            select.innerHTML = '<option value="">بدون والد</option>';
+            options.forEach(function (item) {
+                if (editing && Number(editing.id) === Number(item.id)) return;
+                var option = document.createElement('option');
+                option.value = item.id;
+                option.textContent = item.title || item.name;
+                select.appendChild(option);
+            });
+        }
+        function setKind(next) {
+            if (!['posts', 'pages', 'categories', 'tags'].includes(next)) return;
+            var needed = next === 'posts' || next === 'pages' ? next + '.view' : next + '.view';
+            if (!can(needed)) { toast('برای مشاهده این بخش مجوز ندارید.', { type: 'error', persistent: true }); return; }
+            if (next !== currentRoute) {
+                var dirtyForm = panel.querySelector('[data-dirty-form][data-dirty="true"]');
+                if (dirtyForm) {
+                    confirmAction('فرم ذخیره‌نشده است. بدون ذخیره به بخش دیگری می‌روید؟', 'تغییر بخش').then(function (confirmed) {
+                        if (confirmed) { dirtyForm.dataset.dirty = 'false'; renderRoute(next, true); }
+                    });
+                } else renderRoute(next, true);
+                return;
+            }
+            kind = next; page = 1;
+            panel.querySelectorAll('[data-content-kind]').forEach(function (tab) { tab.classList.toggle('is-active', tab.dataset.contentKind === kind); });
+            panel.querySelector('[data-content-search]').value = '';
+            panel.querySelector('[data-content-status]').value = '';
+            panel.querySelector('[data-content-trash]').checked = false;
+            load();
+        }
+        function resetForm() { form.reset(); form.dataset.dirty = 'false'; editing = null; form.querySelector('[name="lock_version"]').value = ''; }
+        function toggleFields() {
+            var category = kind === 'categories'; var tag = kind === 'tags'; var post = kind === 'posts';
+            form.querySelectorAll('[data-post-only]').forEach(function (field) { field.hidden = !post; });
+            form.querySelectorAll('[data-page-only]').forEach(function (field) { field.hidden = kind !== 'pages' && !category; });
+            form.querySelectorAll('[data-taxonomy-only]').forEach(function (field) { field.hidden = !category && !tag; });
+            form.querySelectorAll('[data-content-field]').forEach(function (field) { field.hidden = category || tag; });
+            form.querySelector('[name="body"]').required = !category && !tag;
+            form.querySelector('[name="name"]').required = category || tag;
+            form.querySelector('[name="title"]').required = !category && !tag;
+            form.querySelector('[data-scheduled-at]').hidden = category || tag;
+            form.querySelectorAll('[name="desired_status"] option').forEach(function (option) {
+                var required = { pending_review: 'submit-review', approved: 'approve', scheduled: 'schedule', published: 'publish' }[option.value];
+                option.hidden = Boolean(required && !can(kind + '.' + required) && (!editing || editing.status !== option.value));
+            });
+            form.elements.namedItem('scheduled_at').required = form.elements.namedItem('desired_status').value === 'scheduled';
+        }
+        async function openCreate() {
+            if (kind === 'posts' && !taxonomyLoaded) { try { await loadTaxonomies(); } catch (error) { toastError(error); } }
+            resetForm();
+            if (kind === 'categories' || kind === 'pages') { try { await loadParentOptions(); } catch (error) { toastError(error); } }
+            toggleFields();
+            form.querySelector('[data-editor-title]').textContent = label(kind) + ' جدید';
+            editor.showModal();
+        }
+        async function edit(id) {
+            try {
+                var response = isTaxonomy() ? { data: records.find(function (item) { return Number(item.id) === Number(id); }) } : await api('/' + kind + '/' + id);
+                if (!response.data) return;
+                resetForm(); editing = response.data; toggleFields();
+                if (kind === 'pages' || kind === 'categories') await loadParentOptions();
+                Object.keys(response.data).forEach(function (key) {
+                    var input = form.elements.namedItem(key);
+                    if (input && input.type !== 'checkbox') input.value = response.data[key] == null ? '' : response.data[key];
+                });
+                if (kind === 'posts') {
+                    Array.from(form.elements.namedItem('category_ids').options).forEach(function (option) { option.selected = (response.data.category_ids || []).map(Number).includes(Number(option.value)); });
+                    Array.from(form.elements.namedItem('tag_ids').options).forEach(function (option) { option.selected = (response.data.tag_ids || []).map(Number).includes(Number(option.value)); });
+                }
+                form.elements.namedItem('desired_status').value = response.data.status || 'draft';
+                if (response.data.scheduled_at) {
+                    var scheduledDate = new Date(response.data.scheduled_at);
+                    if (!Number.isNaN(scheduledDate.valueOf())) form.elements.namedItem('scheduled_at').value = new Date(scheduledDate.getTime() - scheduledDate.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+                }
+                form.elements.namedItem('scheduled_at').required = response.data.status === 'scheduled';
+                form.querySelector('[data-editor-title]').textContent = 'ویرایش ' + label(kind);
+                editor.showModal();
+            } catch (error) { toastError(error); }
+        }
+        function payloadFromForm() {
+            var data = new FormData(form); var payload = {};
+            ['title', 'slug', 'body', 'body_format', 'excerpt', 'change_summary', 'parent_id', 'lock_version', 'name', 'description'].forEach(function (key) { if (data.has(key) && data.get(key) !== '') payload[key] = data.get(key); });
+            if (payload.parent_id) payload.parent_id = Number(payload.parent_id); else if (kind === 'categories' || kind === 'pages') payload.parent_id = null;
+            if (payload.lock_version) payload.lock_version = Number(payload.lock_version);
+            if (kind === 'posts') {
+                payload.category_ids = Array.from(form.elements.namedItem('category_ids').selectedOptions).map(function (option) { return Number(option.value); });
+                payload.tag_ids = Array.from(form.elements.namedItem('tag_ids').selectedOptions).map(function (option) { return Number(option.value); });
+            }
+            return payload;
+        }
+        async function save(event) {
+            event.preventDefault();
+            var submit = form.querySelector('[type="submit"]');
+            if (form.dataset.saving === 'true') return;
+            form.dataset.saving = 'true'; submit.disabled = true;
+            try {
+                var payload = payloadFromForm();
+                if (isTaxonomy()) {
+                    var saved = await api('/' + kind + (editing ? '/' + editing.id : ''), { method: editing ? 'PUT' : 'POST', body: payload });
+                    editor.close(); resetForm(); toast(label(kind) + ' ذخیره شد.'); await load(); return;
+                }
+                var wanted = form.elements.namedItem('desired_status').value;
+                if (wanted === 'scheduled') payload.scheduled_at = form.elements.namedItem('scheduled_at').value;
+                var path = '/' + kind + (editing ? '/' + editing.id : '');
+                var savedContent = await api(path, { method: editing ? 'PUT' : 'POST', body: payload });
+                var item = savedContent.data;
+                if (wanted !== item.status) {
+                    if (editing && editing.status === 'published' && item.status === 'pending_review' && wanted === 'published' && !can(kind + '.publish')) {
+                        editor.close(); resetForm(); toast('محتوا ذخیره و برای بررسی ارسال شد.'); await load(); return;
+                    }
+                    var transition = { status: wanted, lock_version: item.lock_version };
+                    if (wanted === 'scheduled') transition.scheduled_at = form.elements.namedItem('scheduled_at').value;
+                    item = (await api('/' + kind + '/' + item.id + '/transition', { method: 'POST', body: transition })).data;
+                }
+                editor.close(); resetForm(); toast(label(kind) + ' ذخیره شد.'); await load();
+            } catch (error) { toastError(error); }
+            finally { form.dataset.saving = 'false'; submit.disabled = false; }
+        }
+        async function doAction(action, id) {
+            var record = records.find(function (item) { return Number(item.id) === Number(id); });
+            if (!record && action !== 'restore-revision') return;
+            try {
+                if (action === 'edit') return edit(id);
+                if (action === 'preview') { panel.querySelector('[data-preview-text]').textContent = record.body || ''; previewDialog.showModal(); return; }
+                if (action === 'history') {
+                    var history = await api('/' + kind + '/' + id + '/revisions');
+                    var body = panel.querySelector('[data-history-body]');
+                    body.innerHTML = (history.data || []).map(function (revision) { return '<div class="content-revision"><div><strong>نسخه ' + revision.version + '</strong><small>' + escape(revision.created_at || '') + ' — ' + escape(revision.change_summary || '') + '</small></div>' + (can(kind + '.revisions-restore') ? actionButton('restore-revision', 'بازیابی نسخه', revision.id, id) : '') + '</div>'; }).join('') || '<p>تاریخچه‌ای ثبت نشده است.</p>';
+                    historyDialog.showModal(); return;
+                }
+                if (action === 'duplicate') { await api('/' + kind + '/' + id + '/duplicate', { method: 'POST', body: {} }); toast('یک پیش‌نویس از محتوا ساخته شد.'); await load(); return; }
+                var endpoint = '/' + kind + '/' + id;
+                if (action === 'trash') { if (!await confirmAction('محتوا به زباله‌دان منتقل شود؟')) return; await api(endpoint, { method: 'DELETE' }); }
+                if (action === 'restore') await api(endpoint + '/restore', { method: 'POST', body: {} });
+                if (action === 'force-delete') { if (!await confirmAction('این مورد برای همیشه حذف شود؟')) return; await api(endpoint + '/force', { method: 'DELETE' }); }
+                if (action === 'delete-taxonomy') { if (!await confirmAction('این مورد حذف شود؟ مطالب مرتبط حذف نمی‌شوند.')) return; await api('/' + kind + '/' + id, { method: 'DELETE' }); }
+                if (action === 'edit-taxonomy') return edit(id);
+                if (action === 'restore-revision') {
+                    var revisionId = Number(id); var contentId = Number(arguments[2]);
+                    var current = await api('/' + kind + '/' + contentId);
+                    await api('/' + kind + '/' + contentId + '/revisions/' + revisionId + '/restore', { method: 'POST', body: { lock_version: current.data.lock_version } });
+                    historyDialog.close();
+                }
+                toast('عملیات انجام شد.'); await load();
+            } catch (error) { toastError(error); }
+        }
+        panel.addEventListener('click', function (event) {
+            var tab = event.target.closest('[data-content-kind]'); if (tab) return setKind(tab.dataset.contentKind);
+            var button = event.target.closest('[data-content-action]'); if (button) return doAction(button.dataset.contentAction, button.dataset.id, button.dataset.extra);
+            var pageButton = event.target.closest('[data-content-page]'); if (pageButton) { page = Number(pageButton.dataset.contentPage); return load(); }
+            if (event.target.closest('[data-content-create]')) return openCreate();
+            if (event.target.closest('[data-content-close]')) {
+                if (form.dataset.dirty === 'true') confirmAction('تغییرات ذخیره‌نشده هستند. فرم بسته شود؟', 'خروج از فرم').then(function (confirmed) { if (confirmed) { editor.close(); resetForm(); } });
+                else { editor.close(); resetForm(); }
+            }
+            if (event.target.closest('[data-history-close]')) historyDialog.close();
+            if (event.target.closest('[data-preview-close]')) previewDialog.close();
+            if (event.target.closest('[data-content-preview]')) { panel.querySelector('[data-preview-text]').textContent = form.elements.namedItem('body').value; previewDialog.showModal(); }
+            if (event.target.matches('[data-content-select-all]')) panel.querySelectorAll('[data-content-select]').forEach(function (input) { input.checked = event.target.checked; });
+            if (event.target.closest('[data-content-apply-bulk]')) applyBulk();
+            if (event.target.matches('[data-content-select], [data-content-select-all]')) updateBulkCount();
+        });
+        async function applyBulk() {
+            var action = panel.querySelector('[data-content-bulk-action]').value;
+            var ids = Array.from(panel.querySelectorAll('[data-content-select]:checked')).map(function (input) { return Number(input.value); });
+            if (!action || !ids.length) return;
+            if (action === 'delete_permanently' && !await confirmAction('موارد انتخاب‌شده برای همیشه حذف شوند؟')) return;
+            if (action === 'trash' && !await confirmAction('موارد انتخاب‌شده به زباله‌دان منتقل شوند؟')) return;
+            var button = panel.querySelector('[data-content-apply-bulk]');
+            if (button.disabled) return;
+            button.disabled = true;
+            try { await api('/' + kind + '/bulk', { method: 'POST', body: { action: action, ids: ids } }); toast('عملیات گروهی انجام شد.'); page = 1; await load(); }
+            catch (error) { toastError(error); }
+            finally { button.disabled = false; }
+        }
+        form.addEventListener('submit', save);
+        form.addEventListener('input', function () { form.dataset.dirty = 'true'; });
+        editor.addEventListener('cancel', function (event) {
+            if (form.dataset.dirty !== 'true') return;
+            event.preventDefault();
+            confirmAction('تغییرات ذخیره‌نشده هستند. فرم بسته شود؟', 'خروج از فرم').then(function (confirmed) { if (confirmed) { editor.close(); resetForm(); } });
+        });
+        panel.querySelector('[data-content-search]').addEventListener('input', function () { window.clearTimeout(panel._searchTimer); page = 1; panel._searchTimer = window.setTimeout(load, 250); });
+        panel.querySelector('[data-content-status]').addEventListener('change', function () { page = 1; load(); });
+        form.elements.namedItem('desired_status').addEventListener('change', function () { form.elements.namedItem('scheduled_at').required = this.value === 'scheduled'; });
+        panel.querySelector('[data-content-sort]').addEventListener('change', function () { page = 1; load(); });
+        panel.querySelector('[data-content-category-filter]').addEventListener('change', function () { page = 1; load(); });
+        panel.querySelector('[data-content-tag-filter]').addEventListener('change', function () { page = 1; load(); });
+        panel.querySelector('[data-content-trash]').addEventListener('change', function () { page = 1; load(); });
+        panel.querySelectorAll('[data-content-kind]').forEach(function (tab) { tab.classList.toggle('is-active', tab.dataset.contentKind === kind); });
+        panel.querySelector('[data-content-bulk-action]').addEventListener('change', function () { panel.querySelector('[data-content-apply-bulk]').textContent = this.value === 'delete_permanently' ? 'حذف دائمی' : 'اجرا'; });
+        load();
     }
 }());

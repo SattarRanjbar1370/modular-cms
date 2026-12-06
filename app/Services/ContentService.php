@@ -325,6 +325,9 @@ class ContentService
         $draftIds = $this->authorization->resourceScopeIds($actor, $domain, 'view-drafts');
         $this->assert($publishedIds !== [] || $draftIds !== []);
         $query = $model::query()->with($model === Post::class ? ['categories', 'tags'] : ['parent']);
+        if (($filters['trashed'] ?? false) === true || ($filters['trashed'] ?? null) === '1') {
+            $query->withTrashed()->whereNotNull($model::query()->getModel()->getQualifiedDeletedAtColumn());
+        }
         $query->where(function ($builder) use ($publishedIds, $draftIds): void {
             if ($publishedIds === null) {
                 $builder->where('status', ContentStatus::Published);

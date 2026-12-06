@@ -142,6 +142,7 @@
     </main>
 
     <template data-identity-template>@include('admin.identity')</template>
+    <template data-content-template>@include('admin.content')</template>
 
     <nav class="mobile-nav" data-mobile-nav aria-label="ناوبری موبایل">
         @foreach ($mobileNavigation as $item)

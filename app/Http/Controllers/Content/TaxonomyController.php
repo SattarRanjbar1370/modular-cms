@@ -19,7 +19,7 @@ class TaxonomyController extends Controller
     {
         $page = $this->taxonomy->listCategories($this->actor($request), $request->only(['q', 'per_page']));
 
-        return response()->json(['data' => collect($page->items())->map(fn (Category $category): array => $category->only(['id', 'name', 'slug', 'description', 'parent_id']))->values(), 'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()]]);
+        return response()->json(['data' => collect($page->items())->map(fn (Category $category): array => [...$category->only(['id', 'name', 'slug', 'description', 'parent_id', 'posts_count']), 'parent_name' => $category->parent?->name])->values(), 'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()]]);
     }
 
     public function storeCategory(Request $request): JsonResponse
@@ -54,7 +54,7 @@ class TaxonomyController extends Controller
     {
         $page = $this->taxonomy->listTags($this->actor($request), $request->only(['q', 'per_page']));
 
-        return response()->json(['data' => collect($page->items())->map(fn (Tag $tag): array => $tag->only(['id', 'name', 'slug', 'description']))->values(), 'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()]]);
+        return response()->json(['data' => collect($page->items())->map(fn (Tag $tag): array => $tag->only(['id', 'name', 'slug', 'description', 'posts_count']))->values(), 'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()]]);
     }
 
     public function storeTag(Request $request): JsonResponse
@@ -87,7 +87,7 @@ class TaxonomyController extends Controller
 
     private function actor(Request $request): User|Agent
     {
-        $actor = $request->user('api');
+        $actor = $request->user('api') ?? $request->user('web') ?? $request->user();
         abort_unless($actor instanceof User || $actor instanceof Agent, 401);
 
         return $actor;

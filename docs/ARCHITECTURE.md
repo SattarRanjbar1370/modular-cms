@@ -16,6 +16,10 @@
 - Content: pages، posts، categories، statuses و revisions؛
 - Media: فایل، تصویر، metadata، storage و reference؛
 - Theme Engine: manifest، فعال‌سازی، preview، تنظیمات و compatibility؛
+
+## منابع اجرایی رابط
+
+فایل‌های اجرایی رابط مدیریت، شامل CSS، JavaScript، فونت و آیکن، از `public/admin-assets` و منابع محلی پروژه بارگیری می‌شوند. نمایش و عملکرد پنل به CDN، سرویس خارجی یا بارگیری runtime کتابخانه از اینترنت وابسته نیست.
 - Installer: تشخیص محیط، ساخت schema، ایجاد نخستین owner و ثبت نصب؛
 - Updater: دریافت/اعتبارسنجی بسته، قفل، backup، migration و commit؛
 - Recovery: تشخیص failure و بازگرداندن آخرین نسخه سالم؛

@@ -48,14 +48,14 @@ class TaxonomyService
     {
         $this->assert($this->authorization->can($actor, 'categories', 'view'));
 
-        return Category::query()->with('parent')->when($filters['q'] ?? null, fn ($query, $q) => $query->where('name', 'like', '%'.$q.'%'))->orderBy('name')->paginate(min(100, max(1, (int) ($filters['per_page'] ?? 50))));
+        return Category::query()->with('parent')->withCount('posts')->when($filters['q'] ?? null, fn ($query, $q) => $query->where('name', 'like', '%'.$q.'%'))->orderBy('name')->paginate(min(100, max(1, (int) ($filters['per_page'] ?? 50))));
     }
 
     public function listTags(User|Agent $actor, array $filters = []): LengthAwarePaginator
     {
         $this->assert($this->authorization->can($actor, 'tags', 'view'));
 
-        return Tag::query()->when($filters['q'] ?? null, fn ($query, $q) => $query->where('name', 'like', '%'.$q.'%'))->orderBy('name')->paginate(min(100, max(1, (int) ($filters['per_page'] ?? 50))));
+        return Tag::query()->withCount('posts')->when($filters['q'] ?? null, fn ($query, $q) => $query->where('name', 'like', '%'.$q.'%'))->orderBy('name')->paginate(min(100, max(1, (int) ($filters['per_page'] ?? 50))));
     }
 
     public function deleteCategory(User|Agent $actor, Category $category): void

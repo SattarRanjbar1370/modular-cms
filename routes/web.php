@@ -1,9 +1,13 @@
 <?php
 
 use App\Contracts\Core\VersionInfo;
+use App\Http\Controllers\Admin\AdminContentController;
 use App\Http\Controllers\Admin\AdminShellController;
 use App\Http\Controllers\Admin\IdentityManagementController;
+use App\Http\Controllers\Content\PageController;
+use App\Http\Controllers\Content\PostController;
 use App\Http\Controllers\Content\PublicContentController;
+use App\Http\Controllers\Content\TaxonomyController;
 use App\Http\Controllers\Identity\AuthenticationController;
 use App\Http\Controllers\Identity\OwnershipController;
 use Illuminate\Support\Facades\Route;
@@ -20,6 +24,45 @@ Route::get('/login', fn () => view('auth.login'))->name('login');
 Route::get('/admin', AdminShellController::class)
     ->middleware(['auth:web', 'active.user'])
     ->name('admin.shell');
+
+Route::prefix('admin/content')->middleware(['auth:web', 'active.user', 'maintenance.write'])->group(function (): void {
+    Route::get('/posts', [PostController::class, 'index'])->middleware('permission:posts.view');
+    Route::post('/posts', [PostController::class, 'store']);
+    Route::post('/posts/bulk', [AdminContentController::class, 'bulkPosts']);
+    Route::get('/posts/{post}/revisions', [PostController::class, 'revisions']);
+    Route::post('/posts/{post}/revisions/{revision}/restore', [PostController::class, 'restoreRevision']);
+    Route::post('/posts/{post}/duplicate', [AdminContentController::class, 'duplicatePost']);
+    Route::get('/posts/{post}', [PostController::class, 'show']);
+    Route::put('/posts/{post}', [PostController::class, 'update']);
+    Route::post('/posts/{post}/transition', [PostController::class, 'transition']);
+    Route::delete('/posts/{post}', [PostController::class, 'destroy']);
+    Route::post('/posts/{post}/restore', [PostController::class, 'restore'])->withTrashed();
+    Route::delete('/posts/{post}/force', [PostController::class, 'forceDestroy'])->withTrashed();
+
+    Route::get('/pages', [PageController::class, 'index'])->middleware('permission:pages.view');
+    Route::post('/pages', [PageController::class, 'store']);
+    Route::post('/pages/bulk', [AdminContentController::class, 'bulkPages']);
+    Route::get('/pages/{page}/revisions', [PageController::class, 'revisions']);
+    Route::post('/pages/{page}/revisions/{revision}/restore', [PageController::class, 'restoreRevision']);
+    Route::post('/pages/{page}/duplicate', [AdminContentController::class, 'duplicatePage']);
+    Route::get('/pages/{page}', [PageController::class, 'show']);
+    Route::put('/pages/{page}', [PageController::class, 'update']);
+    Route::post('/pages/{page}/transition', [PageController::class, 'transition']);
+    Route::delete('/pages/{page}', [PageController::class, 'destroy']);
+    Route::post('/pages/{page}/restore', [PageController::class, 'restore'])->withTrashed();
+    Route::delete('/pages/{page}/force', [PageController::class, 'forceDestroy'])->withTrashed();
+
+    Route::get('/categories', [TaxonomyController::class, 'categories'])->middleware('permission:categories.view');
+    Route::post('/categories', [TaxonomyController::class, 'storeCategory']);
+    Route::put('/categories/{category}', [TaxonomyController::class, 'updateCategory']);
+    Route::delete('/categories/{category}', [TaxonomyController::class, 'destroyCategory']);
+    Route::post('/categories/{category}/restore', [TaxonomyController::class, 'restoreCategory'])->withTrashed();
+    Route::get('/tags', [TaxonomyController::class, 'tags'])->middleware('permission:tags.view');
+    Route::post('/tags', [TaxonomyController::class, 'storeTag']);
+    Route::put('/tags/{tag}', [TaxonomyController::class, 'updateTag']);
+    Route::delete('/tags/{tag}', [TaxonomyController::class, 'destroyTag']);
+    Route::post('/tags/{tag}/restore', [TaxonomyController::class, 'restoreTag'])->withTrashed();
+});
 
 Route::prefix('admin/identity')->middleware(['auth:web', 'active.user', 'maintenance.write'])->group(function (): void {
     Route::get('/users', [IdentityManagementController::class, 'users'])->middleware('permission:users.view');

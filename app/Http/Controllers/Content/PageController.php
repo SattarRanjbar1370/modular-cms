@@ -26,7 +26,7 @@ class PageController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $page = $this->content->listPages($this->actor($request), $request->only(['q', 'status', 'sort', 'direction', 'per_page']));
+        $page = $this->content->listPages($this->actor($request), $request->only(['q', 'status', 'sort', 'direction', 'per_page', 'trashed']));
 
         return response()->json(['data' => collect($page->items())->map(fn (Page $item): array => $this->presenter->present($item))->values(), 'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()]]);
     }
@@ -133,7 +133,7 @@ class PageController extends Controller
 
     private function actor(Request $request): User|Agent
     {
-        $actor = $request->user('api');
+        $actor = $request->user('api') ?? $request->user('web') ?? $request->user();
         abort_unless($actor instanceof User || $actor instanceof Agent, 401);
 
         return $actor;

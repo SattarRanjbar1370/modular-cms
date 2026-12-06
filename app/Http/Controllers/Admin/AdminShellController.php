@@ -16,6 +16,8 @@ class AdminShellController extends Controller
         'system.view',
         'posts.view',
         'pages.view',
+        'categories.view',
+        'tags.view',
         'media.view',
         'comments.view',
         'messages.view',
