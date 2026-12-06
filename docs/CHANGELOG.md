@@ -1,5 +1,23 @@
 # تغییرات
 
+## Unreleased — Phase 5.3.3 SEO Management — 2026-12-06
+
+### Added
+
+- ویرایش metadata، Canonical، robots و Open Graph مطالب، صفحات، دسته‌بندی‌ها و برچسب‌ها؛
+- preview نتیجه جست‌وجو و شمارنده طول عنوان/توضیح در تب SEO ویرایشگر؛
+- خروجی metadata، Twitter Cards و JSON-LD امن در صفحات عمومی، به‌همراه `/robots.txt` و sitemap جریانی؛
+- ریدایرکت دائمی نامک قدیمی پس از انتشار و تخت‌کردن زنجیره تغییرنام‌ها؛
+- SQL نسخه 0006 و افزایش schema به `0.6.0`، بدون تغییر فایل‌های SQL قبلی.
+
+### Security
+
+- مجوزهای جداگانه `seo-update` برای محتوای taxonomy و محتوا؛ اعتبارسنجی URLها و directiveها؛ escape داده‌های SEO و JSON-LD؛ sitemap فقط برای snapshot قابل ایندکس با canonical هم‌دامنه.
+
+### Deferred
+
+- انتخابگر رسانه و archive عمومی taxonomy به مرحله ۵.۴ واگذار شد.
+
 ## Unreleased — Phase 5.3.2 Editor Responsive UI — 2026-12-06
 
 ### Changed

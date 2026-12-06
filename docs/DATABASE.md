@@ -44,6 +44,8 @@ Migration `2026_12_02_000500_add_revision_counters_to_content_tables.php` ستو
 
 Migration `2026_12_02_000600_complete_module_registry.php` ستون‌های manifest و health رجیستری ماژول را برای نصب‌های قبلی به‌صورت افزایشی اضافه می‌کند. قرارداد SQL مستقل آن `database/versions/0005_module_registry_contract.sql` است؛ این نسخه فقط metadata اعلانی اضافه می‌کند و داده ماژول‌ها را حذف نمی‌کند. SQLهای `0004` و `0005` برای MySQL 8.4 با `ADD COLUMN` استاندارد نوشته شده‌اند؛ SQL runner آینده باید تاریخچه نسخه را ثبت کند و در ارتقا، وجود ستون را پیش از اجرای نسخه preflight کند.
 
+Migration `2026_12_06_000700_add_seo_fields_and_slug_redirects.php` metadata SEO را به محتوا، دسته‌بندی و برچسب اضافه می‌کند و جدول `content_slug_redirects` را برای نامک‌های منتشرشده می‌سازد. SQL مستقل نصب آن `database/versions/0006_seo_and_slug_redirects.sql` است؛ فیلدهای قبلی مطالب و صفحات دوباره ایجاد نمی‌شوند و فایل‌های 0001 تا 0005 تغییر نکرده‌اند. نسخه schema در `config/version.php` به `0.6.0` و سطح SQL به 6 افزایش یافته است.
+
 Media، theme، update و backup در فازهای مربوط تکمیل خواهند شد. قراردادهای آن‌ها در فاز ۲.۴ تعریف شده‌اند، اما جدول یا storage اجرایی ساخته نشده است.
 
 ## اجرای مستقل نصاب در فاز ۳.۲

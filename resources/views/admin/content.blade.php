@@ -121,8 +121,23 @@
                     <input type="hidden" name="lock_version">
                 </div>
             </section>
-            <section class="content-editor-pane editor-placeholder-pane" data-editor-pane="seo" role="tabpanel" hidden>
-                <h3>تنظیمات سئو</h3><p>این بخش در مرحله بعد تکمیل می‌شود. در حال حاضر عنوان و نامک محتوا از اطلاعات اصلی استفاده می‌کنند.</p>
+            <section class="content-editor-pane editor-seo-pane" data-editor-pane="seo" role="tabpanel" hidden>
+                <div class="panel-heading"><div><span class="eyebrow">بهینه‌سازی برای موتورهای جست‌وجو</span><h3>تنظیمات سئو</h3></div></div>
+                <div class="content-form-grid seo-form-grid">
+                    <label data-seo-field>عنوان متا<input name="meta_title" maxlength="255" data-seo-title autocomplete="off"><small><span data-seo-title-count>۰</span> از ۲۵۵ نویسه</small></label>
+                    <label data-seo-field>توضیحات متا<textarea name="meta_description" maxlength="320" rows="3" data-seo-description></textarea><small><span data-seo-description-count>۰</span> از ۳۲۰ نویسه</small></label>
+                    <label data-seo-field>Canonical<input name="canonical_url" type="url" maxlength="2048" dir="ltr" placeholder="خالی = نشانی اصلی محتوا"></label>
+                    <label data-seo-field>نمایش در موتور جست‌وجو<select name="meta_robots"><option value="">استفاده از پیش‌فرض سایت</option><option value="index,follow">Index و Follow</option><option value="index,nofollow">Index و NoFollow</option><option value="noindex,follow">NoIndex و Follow</option><option value="noindex,nofollow">NoIndex و NoFollow</option></select></label>
+                    <label data-seo-field>عنوان Open Graph<input name="og_title" maxlength="255" autocomplete="off"></label>
+                    <label data-seo-field>توضیحات Open Graph<textarea name="og_description" maxlength="320" rows="3"></textarea></label>
+                    <label class="content-wide" data-seo-field>نشانی تصویر اشتراک‌گذاری<input name="og_image_url" type="url" maxlength="2048" dir="ltr" placeholder="https://…"><small>انتخاب تصویر از رسانه در مرحله ۵.۴ اضافه می‌شود.</small></label>
+                    <section class="seo-search-preview content-wide" aria-live="polite" aria-label="پیش‌نمایش تقریبی نتیجه جست‌وجو">
+                        <span>پیش‌نمایش تقریبی نتیجه جست‌وجو</span>
+                        <strong data-seo-preview-title>عنوان محتوا</strong>
+                        <small dir="ltr" data-seo-preview-url></small>
+                        <p data-seo-preview-description>توضیحات محتوا در نتیجه جست‌وجو نمایش داده می‌شود.</p>
+                    </section>
+                </div>
             </section>
             <section class="content-editor-pane" data-editor-pane="history" role="tabpanel" hidden>
                 <div class="editor-history-list" data-editor-history-list><p>نسخه‌های ذخیره‌شده پس از انتخاب یک مورد نمایش داده می‌شوند.</p></div>

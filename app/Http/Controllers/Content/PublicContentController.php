@@ -5,6 +5,9 @@ namespace App\Http\Controllers\Content;
 use App\Http\Controllers\Controller;
 use App\Services\ContentPresenter;
 use App\Services\ContentService;
+use App\Services\SeoService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
 class PublicContentController extends Controller
@@ -12,19 +15,38 @@ class PublicContentController extends Controller
     public function __construct(
         private readonly ContentService $content,
         private readonly ContentPresenter $presenter,
+        private readonly SeoService $seo,
     ) {}
 
-    public function post(string $slug): View
+    public function post(string $slug): View|RedirectResponse
     {
-        $post = $this->content->publicPost($slug);
+        try {
+            $post = $this->content->publicPost($slug);
+        } catch (ModelNotFoundException) {
+            $target = $this->content->publicPostRedirectTarget($slug);
+            abort_unless($target, 404);
 
-        return view('content.show', ['content' => $this->presenter->public($post)]);
+            return redirect('/posts/'.rawurlencode($target), 301);
+        }
+        $payload = $this->presenter->public($post);
+        $metadata = $this->seo->metadata($post, $this->seo->publicUrl($post));
+
+        return view('content.show', ['content' => $payload, 'seo' => $metadata, 'structuredData' => $this->seo->structuredData($post, $metadata)]);
     }
 
-    public function page(string $slug): View
+    public function page(string $slug): View|RedirectResponse
     {
-        $page = $this->content->publicPage($slug);
+        try {
+            $page = $this->content->publicPage($slug);
+        } catch (ModelNotFoundException) {
+            $target = $this->content->publicPageRedirectTarget($slug);
+            abort_unless($target, 404);
 
-        return view('content.show', ['content' => $this->presenter->public($page)]);
+            return redirect('/pages/'.rawurlencode($target), 301);
+        }
+        $payload = $this->presenter->public($page);
+        $metadata = $this->seo->metadata($page, $this->seo->publicUrl($page));
+
+        return view('content.show', ['content' => $payload, 'seo' => $metadata, 'structuredData' => $this->seo->structuredData($page, $metadata)]);
     }
 }

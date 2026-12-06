@@ -32,6 +32,18 @@ class TaxonomyAndSchemaTest extends TestCase
         }
     }
 
+    public function test_seo_sql_contract_contains_additive_fields_and_redirect_index(): void
+    {
+        $sql = file_get_contents(base_path('database/versions/0006_seo_and_slug_redirects.sql'));
+
+        $this->assertIsString($sql);
+        foreach (['`meta_robots`', '`og_title`', '`og_description`', '`og_image_url`', '`content_slug_redirects`', '`content_slug_redirect_type_old_unique`'] as $contract) {
+            $this->assertStringContainsString($contract, $sql);
+        }
+        $this->assertStringNotContainsString('DROP TABLE', strtoupper($sql));
+        $this->assertSame(6, config('version.schema_sql_level'));
+    }
+
     public function test_versioned_sql_is_independent_and_rerunning_migrations_preserves_content(): void
     {
         $sql = file_get_contents(base_path('database/versions/0003_content_management.sql'));

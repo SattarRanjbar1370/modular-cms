@@ -726,6 +726,7 @@
                 kind: kind,
                 title: payload.title || '', slug: payload.slug || '', body: payload.body || '',
                 body_format: payload.body_format || 'html', excerpt: payload.excerpt || '',
+                seo: [payload.meta_title || '', payload.meta_description || '', payload.canonical_url || '', payload.meta_robots || '', payload.og_title || '', payload.og_description || '', payload.og_image_url || ''],
                 parent_id: payload.parent_id || null, category_ids: payload.category_ids || [], tag_ids: payload.tag_ids || [],
                 desired_status: form.elements.namedItem('desired_status')?.value || 'draft',
                 scheduled_at: form.elements.namedItem('scheduled_at')?.value || '',
@@ -745,6 +746,26 @@
             panel.querySelector('[data-editor-word-count]').textContent = new Intl.NumberFormat('fa-IR').format(words) + ' واژه';
             var minutes = Math.ceil(words / 200);
             panel.querySelector('[data-editor-read-time]').textContent = minutes ? 'حدود ' + new Intl.NumberFormat('fa-IR').format(minutes) + ' دقیقه مطالعه' : 'کمتر از یک دقیقه';
+        }
+        function updateSeoPreview() {
+            var title = form.elements.namedItem('meta_title')?.value.trim() || form.elements.namedItem('title')?.value.trim() || form.elements.namedItem('name')?.value.trim() || 'عنوان محتوا';
+            var description = form.elements.namedItem('meta_description')?.value.trim() || form.elements.namedItem('excerpt')?.value.trim() || 'توضیحات محتوا در نتیجه جست‌وجو نمایش داده می‌شود.';
+            var titleInput = form.elements.namedItem('meta_title');
+            var descriptionInput = form.elements.namedItem('meta_description');
+            var titleCounter = panel.querySelector('[data-seo-title-count]');
+            var descriptionCounter = panel.querySelector('[data-seo-description-count]');
+            if (titleCounter) titleCounter.textContent = new Intl.NumberFormat('fa-IR').format(titleInput?.value.length || 0);
+            if (descriptionCounter) descriptionCounter.textContent = new Intl.NumberFormat('fa-IR').format(descriptionInput?.value.length || 0);
+            var previewTitle = panel.querySelector('[data-seo-preview-title]');
+            var previewDescription = panel.querySelector('[data-seo-preview-description]');
+            var previewUrl = panel.querySelector('[data-seo-preview-url]');
+            if (!previewTitle || !previewDescription || !previewUrl) return;
+            previewTitle.textContent = title;
+            previewDescription.textContent = description;
+            var explicitCanonical = form.elements.namedItem('canonical_url')?.value.trim();
+            var slug = form.elements.namedItem('slug')?.value.trim() || '';
+            var path = kind === 'pages' ? '/pages/' : kind === 'categories' ? '/categories/' : kind === 'tags' ? '/tags/' : '/posts/';
+            previewUrl.textContent = explicitCanonical || (window.location.origin + path + encodeURIComponent(slug || 'نامک'));
         }
         function markEditorChanged() {
             syncEditorBody();
@@ -769,6 +790,7 @@
             if (richEditor) richEditor.commands.setContent('<p></p>', { emitUpdate: false });
             syncEditorBody();
             updateEditorMetrics();
+            updateSeoPreview();
             lastSavedFingerprint = editorFingerprint();
             setSaveState('ذخیره‌نشده');
         }
@@ -794,8 +816,10 @@
             var publishButton = panel.querySelector('[data-editor-publish]');
             publishButton.hidden = isTaxonomy() || !can(kind + '.publish');
             syncEditorToolMenus();
-            panel.querySelectorAll('[data-editor-tab]').forEach(function (button) { button.hidden = isTaxonomy() ? button.dataset.editorTab !== 'details' : button.dataset.editorTab === 'history' && !can(kind + '.revisions-view'); });
+            panel.querySelectorAll('[data-editor-tab]').forEach(function (button) { button.hidden = isTaxonomy() ? !['details', 'seo'].includes(button.dataset.editorTab) : button.dataset.editorTab === 'history' && !can(kind + '.revisions-view'); });
+            panel.querySelectorAll('[data-seo-field] input, [data-seo-field] textarea, [data-seo-field] select').forEach(function (field) { field.disabled = !can(kind + '.seo-update'); });
             panel.querySelector('[data-editor-richtext]').hidden = isTaxonomy();
+            updateSeoPreview();
             setEditorTab(firstTab);
             window.scrollTo({ top: 0, behavior: 'auto' });
         }
@@ -862,6 +886,7 @@
                     var scheduledDate = new Date(response.data.scheduled_at);
                     if (!Number.isNaN(scheduledDate.valueOf())) form.elements.namedItem('scheduled_at').value = new Date(scheduledDate.getTime() - scheduledDate.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
                 }
+                updateSeoPreview();
                 form.elements.namedItem('scheduled_at').required = response.data.status === 'scheduled';
                 form.querySelector('[data-editor-title]').textContent = 'ویرایش ' + label(kind);
                 updateEditorMetrics();
@@ -874,6 +899,7 @@
             syncEditorBody();
             var data = new FormData(form); var payload = {};
             ['title', 'slug', 'body', 'body_format', 'excerpt', 'change_summary', 'parent_id', 'lock_version', 'name', 'description'].forEach(function (key) { if (data.has(key) && data.get(key) !== '') payload[key] = data.get(key); });
+            if (can(kind + '.seo-update')) ['meta_title', 'meta_description', 'canonical_url', 'meta_robots', 'og_title', 'og_description', 'og_image_url'].forEach(function (key) { if (data.has(key)) payload[key] = data.get(key) === '' ? null : data.get(key); });
             if (payload.parent_id) payload.parent_id = Number(payload.parent_id); else if (kind === 'categories' || kind === 'pages') payload.parent_id = null;
             if (payload.lock_version) payload.lock_version = Number(payload.lock_version);
             if (kind === 'posts') {
@@ -1114,8 +1140,14 @@
             finally { button.disabled = false; }
         }
         form.addEventListener('submit', save);
-        form.addEventListener('input', function (event) { if (event.target.matches('input, textarea, select') && !event.target.matches('[name="body"]')) markEditorChanged(); });
-        form.addEventListener('change', function (event) { if (event.target.matches('select, input[type="datetime-local"]')) markEditorChanged(); });
+        form.addEventListener('input', function (event) {
+            if (event.target.matches('[data-seo-title], [data-seo-description], [name="canonical_url"], [name="title"], [name="name"], [name="excerpt"], [name="slug"]')) updateSeoPreview();
+            if (event.target.matches('input, textarea, select') && !event.target.matches('[name="body"]')) markEditorChanged();
+        });
+        form.addEventListener('change', function (event) {
+            if (event.target.matches('[data-seo-field] input, [data-seo-field] textarea, [data-seo-field] select')) updateSeoPreview();
+            if (event.target.matches('select, input[type="datetime-local"]')) markEditorChanged();
+        });
         panel.querySelector('[data-editor-heading]').addEventListener('change', function () {
             if (!richEditor) return;
             var value = this.value;

@@ -2,6 +2,9 @@
 
 namespace App\Services;
 
+use App\Models\ContentSlugRedirect;
+use App\Models\Page;
+use App\Models\Post;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 
@@ -27,7 +30,13 @@ class ContentSlugService
         if ($ignoreId !== null) {
             $query->whereKeyNot($ignoreId);
         }
-        if ($query->exists()) {
+        $type = $modelClass === Post::class ? 'post' : ($modelClass === Page::class ? 'page' : null);
+        $reserved = $type !== null && ContentSlugRedirect::query()
+            ->where('content_type', $type)
+            ->where('old_slug', $slug)
+            ->when($ignoreId !== null, fn ($redirects) => $redirects->where('content_id', '!=', $ignoreId))
+            ->exists();
+        if ($query->exists() || $reserved) {
             throw ValidationException::withMessages(['slug' => 'The slug is already in use.']);
         }
     }

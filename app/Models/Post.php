@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['title', 'slug', 'excerpt', 'body', 'body_format', 'author_type', 'author_id', 'status', 'published_snapshot', 'featured_media_reference', 'meta_title', 'meta_description', 'canonical_url', 'comments_enabled', 'is_featured', 'published_at', 'scheduled_at', 'lock_version', 'revision_version'])]
+#[Fillable(['title', 'slug', 'excerpt', 'body', 'body_format', 'author_type', 'author_id', 'status', 'published_snapshot', 'featured_media_reference', 'meta_title', 'meta_description', 'canonical_url', 'meta_robots', 'og_title', 'og_description', 'og_image_url', 'comments_enabled', 'is_featured', 'published_at', 'scheduled_at', 'lock_version', 'revision_version'])]
 class Post extends Model
 {
     use SoftDeletes;
@@ -61,6 +61,10 @@ class Post extends Model
             'meta_title' => $this->meta_title,
             'meta_description' => $this->meta_description,
             'canonical_url' => $this->canonical_url,
+            'meta_robots' => $this->meta_robots,
+            'og_title' => $this->og_title,
+            'og_description' => $this->og_description,
+            'og_image_url' => $this->og_image_url,
             'comments_enabled' => $this->comments_enabled,
             'is_featured' => $this->is_featured,
         ];

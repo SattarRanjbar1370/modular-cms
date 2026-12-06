@@ -6,6 +6,7 @@ use App\Enums\ContentStatus;
 use App\Models\Agent;
 use App\Models\Category;
 use App\Models\ContentRevision;
+use App\Models\ContentSlugRedirect;
 use App\Models\Page;
 use App\Models\Post;
 use App\Models\Tag;
@@ -17,6 +18,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class ContentService
@@ -90,6 +92,16 @@ class ContentService
             ->whereIn('status', [ContentStatus::Published, ContentStatus::PendingReview, ContentStatus::Approved, ContentStatus::Scheduled])
             ->whereJsonContains('published_snapshot->slug', $slug)
             ->firstOrFail();
+    }
+
+    public function publicPostRedirectTarget(string $slug): ?string
+    {
+        return $this->publicRedirectTarget('post', Post::class, $slug);
+    }
+
+    public function publicPageRedirectTarget(string $slug): ?string
+    {
+        return $this->publicRedirectTarget('page', Page::class, $slug);
     }
 
     /** @return Collection<int, ContentRevision> */
@@ -174,7 +186,9 @@ class ContentService
                     $content->status = ContentStatus::Published;
                     $content->published_at = now();
                     $content->scheduled_at = null;
+                    $previousSlug = $content->published_snapshot['slug'] ?? null;
                     $content->published_snapshot = $this->snapshot($content);
+                    $this->recordSlugRedirect($content, is_string($previousSlug) ? $previousSlug : null);
                     $content->lock_version++;
                     $content->save();
                     $this->createRevision($content, null, 'Scheduled publication.');
@@ -293,8 +307,10 @@ class ContentService
             $this->assert($this->authorization->canTransition($actor, $locked, $target));
             $oldStatus = $locked->status;
             if ($oldStatus !== $target) {
+                $previousSlug = null;
                 if ($target === ContentStatus::Published) {
                     $this->assertPublishedSlugAvailable($model, $locked->slug, (int) $locked->getKey());
+                    $previousSlug = $locked->published_snapshot['slug'] ?? null;
                 }
                 $locked->status = $target;
                 $locked->scheduled_at = $scheduledAt;
@@ -302,6 +318,7 @@ class ContentService
                     $locked->published_at = now();
                     $locked->published_snapshot = $this->snapshot($locked);
                     $locked->scheduled_at = null;
+                    $this->recordSlugRedirect($locked, is_string($previousSlug) ? $previousSlug : null);
                 }
                 if ($target === ContentStatus::Archived) {
                     $locked->scheduled_at = null;
@@ -398,6 +415,10 @@ class ContentService
             'meta_title' => ['sometimes', 'nullable', 'string', 'max:255'],
             'meta_description' => ['sometimes', 'nullable', 'string', 'max:320'],
             'canonical_url' => ['sometimes', 'nullable', 'url:http,https', 'max:2048'],
+            'meta_robots' => ['sometimes', 'nullable', Rule::in(['index,follow', 'index,nofollow', 'noindex,follow', 'noindex,nofollow'])],
+            'og_title' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'og_description' => ['sometimes', 'nullable', 'string', 'max:320'],
+            'og_image_url' => ['sometimes', 'nullable', 'url:http,https', 'max:2048'],
             'change_summary' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'lock_version' => [$create ? 'sometimes' : 'required', 'integer', 'min:1'],
         ];
@@ -427,7 +448,7 @@ class ContentService
         $slug = array_key_exists('slug', $validated) && $validated['slug'] !== null
             ? $this->slugs->normalize($validated['slug'])
             : ($create ? $this->slugs->normalize($validated['title']) : $content->slug);
-        $attributes = array_intersect_key($validated, array_flip(['title', 'slug', 'excerpt', 'body', 'body_format', 'featured_media_reference', 'meta_title', 'meta_description', 'canonical_url', 'comments_enabled', 'is_featured', 'is_homepage', 'show_in_navigation', 'sort_order', 'parent_id']));
+        $attributes = array_intersect_key($validated, array_flip(['title', 'slug', 'excerpt', 'body', 'body_format', 'featured_media_reference', 'meta_title', 'meta_description', 'canonical_url', 'meta_robots', 'og_title', 'og_description', 'og_image_url', 'comments_enabled', 'is_featured', 'is_homepage', 'show_in_navigation', 'sort_order', 'parent_id']));
         $attributes['slug'] = $slug;
         if ($create) {
             $attributes += $content instanceof Post ? ['body_format' => 'html', 'comments_enabled' => true, 'is_featured' => false] : ['body_format' => 'html', 'is_homepage' => false, 'show_in_navigation' => true, 'sort_order' => 0, 'parent_id' => null];
@@ -452,11 +473,53 @@ class ContentService
 
     private function assertSeoIfPresent(User|Agent $actor, string $domain, array $input, Post|Page|null $content = null): void
     {
-        foreach (['meta_title', 'meta_description', 'canonical_url'] as $key) {
+        foreach (['meta_title', 'meta_description', 'canonical_url', 'meta_robots', 'og_title', 'og_description', 'og_image_url'] as $key) {
             if (array_key_exists($key, $input) && ! $this->authorization->can($actor, $domain, 'seo-update', $content)) {
                 $this->assert(false);
             }
         }
+    }
+
+    /** @param class-string<Post|Page> $model */
+    private function publicRedirectTarget(string $type, string $model, string $slug): ?string
+    {
+        $redirect = ContentSlugRedirect::query()->where('content_type', $type)->where('old_slug', $slug)->first();
+        if (! $redirect || $redirect->target_slug === $slug) {
+            return null;
+        }
+
+        $targetIsPublished = $model::query()
+            ->whereKey($redirect->content_id)
+            ->whereIn('status', [ContentStatus::Published, ContentStatus::PendingReview, ContentStatus::Approved, ContentStatus::Scheduled])
+            ->whereJsonContains('published_snapshot->slug', $redirect->target_slug)
+            ->exists();
+
+        return $targetIsPublished ? $redirect->target_slug : null;
+    }
+
+    private function recordSlugRedirect(Post|Page $content, ?string $previousSlug): void
+    {
+        $currentSlug = $content->published_snapshot['slug'] ?? null;
+        if (! is_string($previousSlug) || ! is_string($currentSlug) || $previousSlug === $currentSlug) {
+            return;
+        }
+
+        $type = $content instanceof Post ? 'post' : 'page';
+        ContentSlugRedirect::query()
+            ->where('content_type', $type)
+            ->where('content_id', $content->getKey())
+            ->update(['target_slug' => $currentSlug]);
+
+        // A slug being reclaimed by this publication must no longer redirect away.
+        ContentSlugRedirect::query()
+            ->where('content_type', $type)
+            ->where('old_slug', $currentSlug)
+            ->delete();
+
+        ContentSlugRedirect::query()->updateOrCreate(
+            ['content_type' => $type, 'old_slug' => $previousSlug],
+            ['content_id' => $content->getKey(), 'target_slug' => $currentSlug],
+        );
     }
 
     private function assertHomepagePermissionIfNeeded(User|Agent $actor, Page $page): void
@@ -539,6 +602,10 @@ class ContentService
             'meta_title' => $content->meta_title,
             'meta_description' => $content->meta_description,
             'canonical_url' => $content->canonical_url,
+            'meta_robots' => $content->meta_robots,
+            'og_title' => $content->og_title,
+            'og_description' => $content->og_description,
+            'og_image_url' => $content->og_image_url,
         ];
         if ($content instanceof Post) {
             return [
@@ -556,7 +623,7 @@ class ContentService
 
     private function applySnapshot(Post|Page $content, array $snapshot): void
     {
-        $content->fill(array_intersect_key($snapshot, array_flip(['title', 'slug', 'excerpt', 'body', 'body_format', 'featured_media_reference', 'meta_title', 'meta_description', 'canonical_url', 'comments_enabled', 'is_featured', 'is_homepage', 'show_in_navigation', 'sort_order', 'parent_id'])));
+        $content->fill(array_intersect_key($snapshot, array_flip(['title', 'slug', 'excerpt', 'body', 'body_format', 'featured_media_reference', 'meta_title', 'meta_description', 'canonical_url', 'meta_robots', 'og_title', 'og_description', 'og_image_url', 'comments_enabled', 'is_featured', 'is_homepage', 'show_in_navigation', 'sort_order', 'parent_id'])));
     }
 
     private function createRevision(Post|Page $content, User|Agent|null $actor, ?string $summary): ContentRevision

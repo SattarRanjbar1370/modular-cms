@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\IdentityManagementController;
 use App\Http\Controllers\Content\PageController;
 use App\Http\Controllers\Content\PostController;
 use App\Http\Controllers\Content\PublicContentController;
+use App\Http\Controllers\Content\SeoController;
 use App\Http\Controllers\Content\TaxonomyController;
 use App\Http\Controllers\Identity\AuthenticationController;
 use App\Http\Controllers\Identity\OwnershipController;
@@ -16,8 +17,11 @@ Route::get('/', function (VersionInfo $version) {
     return view('welcome', ['cms' => $version->details()]);
 });
 
-Route::get('/posts/{slug}', [PublicContentController::class, 'post'])->where('slug', '[^/]+');
-Route::get('/pages/{slug}', [PublicContentController::class, 'page'])->where('slug', '[^/]+');
+Route::get('/robots.txt', [SeoController::class, 'robots'])->name('seo.robots');
+Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('seo.sitemap');
+
+Route::get('/posts/{slug}', [PublicContentController::class, 'post'])->where('slug', '[^/]+')->name('public.posts.show');
+Route::get('/pages/{slug}', [PublicContentController::class, 'page'])->where('slug', '[^/]+')->name('public.pages.show');
 
 Route::get('/login', fn () => view('auth.login'))->name('login');
 

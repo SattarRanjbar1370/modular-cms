@@ -43,12 +43,20 @@
 - Idempotency به actor، operation و کلید درخواست محدود است و reuse با payload متفاوت رد می‌شود؛
 - عملیات محتوایی، taxonomy و publication در Audit Log ثبت می‌شوند.
 
+## SEO فاز ۵.۳.۳
+
+- ویرایش فیلدهای SEO محتوا و taxonomy به مجوزهای جداگانه `*.seo-update` نیاز دارد و در Service نیز کنترل می‌شود؛
+- Canonical و تصویر Open Graph فقط URLهای HTTP(S) معتبر یا مسیر محلی مجاز تصویر را می‌پذیرند؛ داده‌ها در HTML attribute با escaping قالب و در JSON-LD با HEX escaping درج می‌شوند؛
+- sitemap فقط snapshot منتشرشده و قابل ایندکس را می‌خواند، canonical خارجی را حذف می‌کند و XML را escape می‌کند؛
+- robots.txt فقط متن ساده است و نویسه‌های کنترلی حذف می‌شوند؛
+- تغییر slug منتشرشده تا انتشار نسخه جدید مسیر قبلی را حفظ می‌کند؛ پس از انتشار redirectهای 301 به slug منتشرشده مقصد مستقیم می‌روند، زنجیره‌ها تخت می‌شوند و مقصد نامعتبر یا unpublished ریدایرکت نمی‌شود.
+
 ## تثبیت فاز ۲.۳.۱
 
 - اگر `DOMDocument` و `libxml` در دسترس نباشند یا parser شکست بخورد، ذخیره HTML با خطای کنترل‌شده رد می‌شود؛ هیچ fallback مبتنی بر `strip_tags` استفاده نمی‌شود؛
 - CI و راهنمای توسعه وجود extensionهای `dom` و `libxml` را بررسی می‌کنند؛
 - list و search با permissionهای `view`/`view-drafts` و Resource Scope همان token فیلتر می‌شوند؛ show نیز resource type درست (`post` یا `page`) را به authorization می‌دهد؛
-- public فقط slug موجود در `published_snapshot` را می‌پذیرد؛ slug نسخه draft جدید پیش از انتشار 404 است؛ پس از انتشار slug جدید، slug قبلی طبق سیاست مستندشده 404 می‌شود؛
+- public فقط slug موجود در `published_snapshot` را می‌پذیرد؛ slug نسخه draft جدید پیش از انتشار 404 است. از فاز ۵.۳.۳، پس از انتشار slug جدید، slug قبلی به‌صورت 301 مستقیم هدایت می‌شود.
 - ماتریس انتقال وضعیت پیش از بررسی permission مقصد اعمال می‌شود و انتقال‌های خارج از workflow رد می‌شوند؛
 - شماره revision از شمارنده قفل‌شده رکورد محتوا تولید می‌شود و هم migration و هم unique constraint از نسخه تکراری جلوگیری می‌کنند.
 

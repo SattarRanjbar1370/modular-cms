@@ -10,6 +10,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class TaxonomyService
@@ -106,6 +107,7 @@ class TaxonomyService
         $domain = $content instanceof Category ? 'categories' : 'tags';
         $this->assert($this->authorization->can($actor, $domain, 'create'));
         $data = $this->validate($input, true, $content);
+        $this->assertSeoIfPresent($actor, $domain, $input);
         $this->slugs->ensureUnique($model, $data['slug']);
         if ($content instanceof Category) {
             $this->validateParent($content, $data['parent_id'] ?? null);
@@ -122,6 +124,7 @@ class TaxonomyService
         $domain = $content instanceof Category ? 'categories' : 'tags';
         $this->assert($this->authorization->can($actor, $domain, 'update', $content));
         $data = $this->validate($input, false, $content);
+        $this->assertSeoIfPresent($actor, $domain, $input, $content);
         $slug = $data['slug'] ?? $content->slug;
         $this->slugs->ensureUnique($content::class, $slug, (int) $content->getKey());
         if ($content instanceof Category && array_key_exists('parent_id', $data)) {
@@ -144,6 +147,13 @@ class TaxonomyService
             'name' => [$create ? 'required' : 'sometimes', 'string', 'max:150'],
             'slug' => ['sometimes', 'nullable', 'string', 'max:190'],
             'description' => ['sometimes', 'nullable', 'string', 'max:5000'],
+            'meta_title' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'meta_description' => ['sometimes', 'nullable', 'string', 'max:320'],
+            'canonical_url' => ['sometimes', 'nullable', 'url:http,https', 'max:2048'],
+            'meta_robots' => ['sometimes', 'nullable', Rule::in(['index,follow', 'index,nofollow', 'noindex,follow', 'noindex,nofollow'])],
+            'og_title' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'og_description' => ['sometimes', 'nullable', 'string', 'max:320'],
+            'og_image_url' => ['sometimes', 'nullable', 'url:http,https', 'max:2048'],
             'parent_id' => $content instanceof Category ? ['sometimes', 'nullable', 'integer'] : ['prohibited'],
         ];
         $data = Validator::make($input, $rules)->validate();
@@ -182,6 +192,15 @@ class TaxonomyService
     {
         if (! $allowed) {
             throw new AuthorizationException('The actor is not authorized for this taxonomy operation.');
+        }
+    }
+
+    private function assertSeoIfPresent(User|Agent $actor, string $domain, array $input, Category|Tag|null $content = null): void
+    {
+        foreach (['meta_title', 'meta_description', 'canonical_url', 'meta_robots', 'og_title', 'og_description', 'og_image_url'] as $key) {
+            if (array_key_exists($key, $input) && ! $this->authorization->can($actor, $domain, 'seo-update', $content)) {
+                $this->assert(false);
+            }
         }
     }
 }

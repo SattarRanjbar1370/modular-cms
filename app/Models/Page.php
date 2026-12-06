@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['title', 'slug', 'body', 'body_format', 'author_type', 'author_id', 'status', 'published_snapshot', 'featured_media_reference', 'meta_title', 'meta_description', 'canonical_url', 'is_homepage', 'show_in_navigation', 'sort_order', 'published_at', 'scheduled_at', 'parent_id', 'lock_version', 'revision_version'])]
+#[Fillable(['title', 'slug', 'body', 'body_format', 'author_type', 'author_id', 'status', 'published_snapshot', 'featured_media_reference', 'meta_title', 'meta_description', 'canonical_url', 'meta_robots', 'og_title', 'og_description', 'og_image_url', 'is_homepage', 'show_in_navigation', 'sort_order', 'published_at', 'scheduled_at', 'parent_id', 'lock_version', 'revision_version'])]
 class Page extends Model
 {
     use SoftDeletes;
@@ -61,6 +61,10 @@ class Page extends Model
             'meta_title' => $this->meta_title,
             'meta_description' => $this->meta_description,
             'canonical_url' => $this->canonical_url,
+            'meta_robots' => $this->meta_robots,
+            'og_title' => $this->og_title,
+            'og_description' => $this->og_description,
+            'og_image_url' => $this->og_image_url,
             'is_homepage' => $this->is_homepage,
             'show_in_navigation' => $this->show_in_navigation,
             'sort_order' => $this->sort_order,
