@@ -64,6 +64,10 @@
                                 <button type="button" data-editor-command="link" aria-label="افزودن پیوند" title="افزودن پیوند"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m10 13.5 3.5-3.5m-5.8 5.8-1.4 1.4a4 4 0 0 1-5.7-5.7l4-4a4 4 0 0 1 5.7 0m3.4 1.2 1.4-1.4a4 4 0 0 1 5.7 5.7l-4 4a4 4 0 0 1-5.7 0"/></svg></button>
                                 <button type="button" data-editor-command="bullet-list" aria-label="فهرست نشانه‌دار" title="فهرست نشانه‌دار"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1.25"/><circle cx="4" cy="12" r="1.25"/><circle cx="4" cy="18" r="1.25"/></svg></button>
                             </span>
+                            <span class="toolbar-button-group" aria-label="چیدمان پاراگراف">
+                                <button type="button" data-editor-command="ordered-list" aria-label="فهرست شماره‌دار" title="فهرست شماره‌دار"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 6h11M10 12h11M10 18h11M3.5 5h2v3m-2-2h2M3.5 12h2l-2 2h2M3.5 17h2v2h-2"/></svg></button>
+                                <button type="button" data-editor-command="align-right" aria-label="تراز راست" title="تراز راست"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16M8 9h12M4 13h16M8 17h12"/></svg></button>
+                            </span>
                         </div>
                         <details class="editor-overflow-menu" open>
                             <summary aria-label="ابزارهای بیشتر" title="ابزارهای بیشتر"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>بیشتر</span></summary>

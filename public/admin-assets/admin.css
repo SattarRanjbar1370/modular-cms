@@ -366,8 +366,8 @@ h2 { margin-bottom: 8px; font-size: 19px; letter-spacing: -.03em; }
 .editor-field input:focus, .content-form-grid input:focus, .content-form-grid select:focus, .content-form-grid textarea:focus { border-color: var(--admin-accent); box-shadow: 0 0 0 3px var(--admin-accent-soft); }
 .editor-richtext { overflow: visible; border: 1px solid var(--admin-border); border-radius: 16px; background: var(--admin-panel); }
 .editor-toolbar { position: sticky; z-index: 4; top: 70px; display: flex; align-items: center; gap: 6px; overflow-x: auto; border-bottom: 1px solid var(--admin-border); border-radius: 16px 16px 0 0; background: var(--admin-panel-strong); padding: 9px; scrollbar-width: thin; }
-.editor-toolbar > button, .toolbar-select select { min-height: 36px; flex: 0 0 auto; border: 1px solid var(--admin-border); border-radius: 9px; background: var(--admin-panel); padding: 0 10px; color: var(--admin-text); font-size: 11px; }
-.editor-toolbar > button:hover, .editor-toolbar > button:focus-visible { border-color: var(--admin-accent); background: var(--admin-accent-soft); color: var(--admin-accent); outline: none; }
+.editor-toolbar button, .toolbar-select select { min-height: 36px; flex: 0 0 auto; border: 1px solid transparent; border-radius: 9px; background: transparent; padding: 0 10px; color: var(--admin-text); font-size: 11px; }
+.editor-toolbar button:hover, .editor-toolbar button:focus-visible { border-color: var(--admin-accent); background: var(--admin-accent-soft); color: var(--admin-accent); outline: none; }
 .toolbar-select, .toolbar-color { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; color: var(--admin-muted); font-size: 10px; }
 .toolbar-color { min-height: 36px; border: 1px solid var(--admin-border); border-radius: 9px; padding: 0 7px; }
 .toolbar-color input { width: 23px; height: 23px; border: 0; background: transparent; padding: 0; }
@@ -465,7 +465,7 @@ h2 { margin-bottom: 8px; font-size: 19px; letter-spacing: -.03em; }
     .content-editor-actions > button { min-width: 0; min-height: 38px; padding-inline: 9px; white-space: nowrap; font-size: 11px; }
     .content-editor-heading .secondary-button { padding-inline: 9px; white-space: nowrap; }
     .editor-toolbar { top: 136px; gap: 6px; padding: 7px; }
-    .toolbar-main-group { width: 100%; flex: 1 1 100%; justify-content: space-between; gap: 3px; }
+    .toolbar-main-group { width: auto; flex: 0 1 auto; justify-content: flex-start; gap: 4px; }
     .toolbar-button-group { gap: 1px; }
     .toolbar-button-group + .toolbar-button-group { padding-inline-start: 4px; }
     .editor-toolbar > button { width: 34px; height: 34px; flex-basis: 34px; }
