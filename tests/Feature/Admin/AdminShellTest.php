@@ -84,5 +84,14 @@ class AdminShellTest extends TestCase
         $this->assertStringContainsString('3000', $script);
         $this->assertStringContainsString('enabled: false', $script);
         $this->assertStringContainsString('data-logout-form', $script);
+        $this->assertStringContainsString('history.go(historyIndex - destinationIndex)', $script);
+        $this->assertStringContainsString('[data-identity-form][data-dirty="true"]', $script);
+        $this->assertStringContainsString('sequence !== loadSequence', $script);
+        $this->assertStringContainsString('data-list-page', $script);
+        $this->assertStringContainsString('event.target.closest(\'[data-more-menu], [data-more-toggle]\')', $script);
+
+        $styles = file_get_contents(public_path('admin-assets/admin.css'));
+        $this->assertStringContainsString('.theme-icon-dark { display: none; }', $styles);
+        $this->assertStringContainsString('.more-menu { position: fixed; z-index: 31; left: 20px; right: auto;', $styles);
     }
 }

@@ -19,6 +19,8 @@
     var permissionList = [];
     var scrollPositions = {};
     var currentRoute = 'dashboard';
+    var historyIndex = Number.isInteger(history.state && history.state.adminIndex) ? history.state.adminIndex : 0;
+    history.replaceState({ ...(history.state || {}), adminRoute: routeFromUrl(), adminIndex: historyIndex }, '', window.location.href);
 
     try { permissionList = JSON.parse(shell.dataset.permissions || '[]'); } catch (error) { permissionList = []; }
 
@@ -97,7 +99,8 @@
         if (pushState) {
             var nextUrl = new URL(window.location.href);
             nextUrl.searchParams.set('view', route);
-            window.history.pushState({ adminRoute: route }, '', nextUrl);
+            historyIndex += 1;
+            window.history.pushState({ adminRoute: route, adminIndex: historyIndex }, '', nextUrl);
         }
         scrollPositions[currentRoute] = window.scrollY;
         currentRoute = route;
@@ -153,7 +156,17 @@
         if (toastTrigger && !routeLink) toast(toastTrigger.dataset.toast, { type: toastTrigger.dataset.toastType || 'info', persistent: toastTrigger.dataset.toastPersistent === 'true' });
     });
 
-    window.addEventListener('popstate', function () { renderRoute(routeFromUrl(), false); });
+    window.addEventListener('popstate', function (event) {
+        var dirtyForm = document.querySelector('[data-dirty-form][data-dirty="true"], [data-identity-form][data-dirty="true"]');
+        var destinationIndex = Number.isInteger(event.state && event.state.adminIndex) ? event.state.adminIndex : historyIndex - 1;
+        if (dirtyForm && !window.confirm('فرم ذخیره‌نشده است. از صفحه خارج می‌شوید؟')) {
+            history.go(historyIndex - destinationIndex);
+            return;
+        }
+        if (dirtyForm) dirtyForm.dataset.dirty = 'false';
+        historyIndex = destinationIndex;
+        renderRoute(routeFromUrl(), false);
+    });
 
     var theme = localStorage.getItem('modular-cms-admin-theme') || 'dark';
     function applyTheme(value) {
@@ -184,6 +197,10 @@
     shell.querySelector('[data-more-toggle]')?.addEventListener('click', function () {
         moreMenu.hidden = !moreMenu.hidden;
     });
+    document.addEventListener('click', function (event) {
+        if (moreMenu && !moreMenu.hidden && !event.target.closest('[data-more-menu], [data-more-toggle]')) moreMenu.hidden = true;
+    });
+    document.addEventListener('keydown', function (event) { if (event.key === 'Escape' && moreMenu) moreMenu.hidden = true; });
 
     document.addEventListener('submit', function (event) {
         var form = event.target;
@@ -225,7 +242,7 @@
         if (event.target.closest('[data-dirty-form]')) event.target.closest('[data-dirty-form]').dataset.dirty = 'true';
     });
     window.addEventListener('beforeunload', function (event) {
-        if (document.querySelector('[data-dirty-form][data-dirty="true"]')) { event.preventDefault(); event.returnValue = ''; }
+        if (document.querySelector('[data-dirty-form][data-dirty="true"], [data-identity-form][data-dirty="true"]')) { event.preventDefault(); event.returnValue = ''; }
     });
 
     window.ModularCMSAdmin = {
@@ -248,6 +265,7 @@
         var title = panel.querySelector('[data-identity-title]');
         var createButton = panel.querySelector('[data-identity-create]');
         var activeTab = 'users';
+        var loadSequence = 0;
         var cache = {};
         var names = { users: 'کاربران', agents: 'عامل‌ها', access: 'نقش‌ها و مجوزها', tokens: 'توکن‌های API', sessions: 'نشست‌های کاربران', events: 'سوابق امنیتی', 'two-factor': 'تأیید دومرحله‌ای' };
         var paths = { users: '/users', agents: '/agents', access: '/access', tokens: '/tokens', events: '/events' };
@@ -280,9 +298,10 @@
             body.innerHTML = '<div class="identity-loading"><span class="loading-spinner"></span> ' + escapeHtml(label || 'در حال دریافت اطلاعات…') + '</div>';
         }
         function empty(text) { return '<div class="panel-card empty-state">' + escapeHtml(text) + '</div>'; }
-        function table(headers, rows) {
+        function table(headers, rows, pagination) {
             if (!rows.length) return empty('موردی برای نمایش وجود ندارد.');
-            return '<div class="identity-table-wrap"><table class="identity-table"><thead><tr>' + headers.map(function (item) { return '<th>' + escapeHtml(item) + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
+            var pager = pagination && pagination.last_page > 1 ? '<nav class="identity-pagination" aria-label="صفحه‌بندی"><button type="button" data-list-page="' + Math.max(1, pagination.current_page - 1) + '" class="mini-button"' + (pagination.current_page === 1 ? ' disabled' : '') + '>قبلی</button><span>صفحه ' + pagination.current_page + ' از ' + pagination.last_page + '</span><button type="button" data-list-page="' + Math.min(pagination.last_page, pagination.current_page + 1) + '" class="mini-button"' + (pagination.current_page === pagination.last_page ? ' disabled' : '') + '>بعدی</button></nav>' : '';
+            return '<div class="identity-table-wrap"><table class="identity-table"><thead><tr>' + headers.map(function (item) { return '<th>' + escapeHtml(item) + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>' + pager;
         }
         function selectedTargetFields() {
             return '<label>نوع حساب<select name="target_type"><option value="human">کاربر</option><option value="agent">عامل</option></select></label><label>شناسه حساب<input name="target_id" inputmode="numeric" required></label>';
@@ -297,7 +316,7 @@
                 var actions = owner ? '<span class="owner-pill">Owner</span>' : '<div class="inline-actions">' + (permissionList.includes('sessions.view') ? '<button class="mini-button" data-user-sessions="' + user.id + '">نشست‌ها</button>' : '') + (user.status === 'active' ? (permissionList.includes('users.suspend') ? '<button class="mini-button is-danger" data-user-action="suspend" data-id="' + user.id + '">تعلیق</button>' : '') : (permissionList.includes('users.update') ? '<button class="mini-button" data-user-action="activate" data-id="' + user.id + '">فعال‌سازی</button>' : '')) + '</div>';
                 return '<tr><td><strong>' + escapeHtml(user.name) + '</strong><small>' + escapeHtml(user.email) + '</small></td><td>' + escapeHtml(user.status) + '</td><td>' + (user.two_factor_authentication && user.two_factor_authentication.enabled_at ? 'فعال' : 'غیرفعال') + '</td><td>' + escapeHtml((user.roles || []).map(function (role) { return role.name; }).join('، ') || '—') + '</td><td>' + escapeHtml(user.access_expires_at || 'بدون انقضا') + '</td><td>' + actions + '</td></tr>';
             });
-            body.innerHTML = table(['حساب', 'وضعیت', 'دومرحله‌ای', 'نقش‌ها', 'انقضای دسترسی', 'عملیات'], rows);
+            body.innerHTML = table(['حساب', 'وضعیت', 'دومرحله‌ای', 'نقش‌ها', 'انقضای دسترسی', 'عملیات'], rows, data.users);
         }
         function renderAgents(data) {
             var list = data.agents.data || [];
@@ -307,7 +326,7 @@
             body.innerHTML = table(['عامل', 'مسئول', 'وضعیت', 'محدودیت درخواست', 'انقضا', 'عملیات'], list.map(function (agent) {
                 var action = agent.status === 'active' ? (permissionList.includes('agents.suspend') ? '<button class="mini-button is-danger" data-agent-action="suspend" data-id="' + agent.id + '">تعلیق</button>' : '') : (permissionList.includes('agents.update') ? '<button class="mini-button" data-agent-action="activate" data-id="' + agent.id + '">فعال‌سازی</button>' : '');
                 return '<tr><td><strong>' + escapeHtml(agent.name) + '</strong><small>' + escapeHtml(agent.identifier) + '</small></td><td>' + escapeHtml(agent.responsible_user ? agent.responsible_user.name : '—') + '</td><td>' + escapeHtml(agent.status) + '</td><td>' + escapeHtml(agent.rate_limit_per_minute) + ' در دقیقه</td><td>' + escapeHtml(agent.access_expires_at || 'بدون انقضا') + '</td><td>' + action + '</td></tr>';
-            }));
+            }), data.agents);
         }
         function renderAccess(data) {
             cache.access = data;
@@ -328,54 +347,59 @@
                 var actions = status === 'فعال' ? (permissionList.includes('tokens.rotate') ? '<button class="mini-button" data-token-action="rotate" data-id="' + token.id + '">چرخش</button>' : '') + (permissionList.includes('tokens.revoke') ? '<button class="mini-button is-danger" data-token-action="revoke" data-id="' + token.id + '">لغو</button>' : '') : '';
                 return '<tr><td>' + escapeHtml(token.name) + '</td><td>' + escapeHtml(token.tokenable_type.split('\\').pop()) + ' #' + escapeHtml(token.tokenable_id) + '</td><td><code>' + escapeHtml((token.abilities || []).join(', ')) + '</code></td><td>' + escapeHtml(status) + '</td><td>' + escapeHtml(token.expires_at || 'بدون انقضا') + '</td><td>' + actions + '</td></tr>';
             });
-            body.innerHTML = table(['نام', 'صاحب', 'اختیارات', 'وضعیت', 'انقضا', 'عملیات'], rows);
+            body.innerHTML = table(['نام', 'صاحب', 'اختیارات', 'وضعیت', 'انقضا', 'عملیات'], rows, data.tokens);
         }
         function renderEvents(data) {
             var rows = (data.security_events || []).map(function (event) { return '<tr><td>' + escapeHtml(event.event) + '</td><td>' + escapeHtml(event.actor_type || 'سیستم') + ' #' + escapeHtml(event.actor_id || '—') + '</td><td>' + (event.success ? 'موفق' : 'ردشده') + '</td><td>' + escapeHtml(event.ip_address || '—') + '</td><td>' + escapeHtml(event.created_at) + '</td></tr>'; });
             body.innerHTML = '<h3>رویدادهای امنیتی</h3>' + table(['رویداد', 'عامل', 'نتیجه', 'IP', 'زمان'], rows);
         }
         async function loadSessions(userId) {
+            var sequence = ++loadSequence;
             setLoading('در حال دریافت نشست‌ها…');
             try {
                 var result = await api('/users/' + encodeURIComponent(userId) + '/sessions');
+                if (sequence !== loadSequence) return;
                 body.innerHTML = table(['نشست', 'IP', 'مرورگر', 'آخرین فعالیت', 'عملیات'], result.sessions.map(function (session) { return '<tr><td><code>' + escapeHtml(session.id.slice(0, 10)) + '…</code></td><td>' + escapeHtml(session.ip_address || '—') + '</td><td>' + escapeHtml(session.user_agent || '—') + '</td><td>' + escapeHtml(new Date(session.last_activity * 1000).toLocaleString('fa-IR')) + '</td><td><button class="mini-button is-danger" data-session-revoke="' + escapeHtml(session.id) + '" data-user-id="' + escapeHtml(userId) + '">لغو نشست</button></td></tr>'; }));
-            } catch (error) { message(error.message, true, true); body.innerHTML = empty(error.message); }
+            } catch (error) { if (sequence !== loadSequence) return; message(error.message, true, true); body.innerHTML = empty(error.message); }
         }
-        async function loadTab(tab) {
+        async function loadTab(tab, page) {
+            var sequence = ++loadSequence;
             activeTab = tab;
             title.textContent = names[tab] || names.users;
             panel.querySelectorAll('[data-identity-tab]').forEach(function (button) { button.classList.toggle('is-active', button.dataset.identityTab === tab); button.setAttribute('aria-selected', button.dataset.identityTab === tab ? 'true' : 'false'); });
             if (tab === 'two-factor') {
                 createButton.hidden = true;
                 setLoading('در حال بررسی وضعیت امنیت حساب…');
-                try { var twoFactor = await authApi('/auth/me'); renderTwoFactor(twoFactor.user.two_factor_enabled); }
-                catch (error) { body.innerHTML = empty(error.message); message(error.message, true, true); }
+                try { var twoFactor = await authApi('/auth/me'); if (sequence !== loadSequence) return; renderTwoFactor(twoFactor.user.two_factor_enabled); }
+                catch (error) { if (sequence !== loadSequence) return; body.innerHTML = empty(error.message); message(error.message, true, true); }
                 return;
             }
             if (tab === 'sessions') {
                 createButton.hidden = true;
                 cache.users = cache.users || [];
                 setLoading('یک کاربر را برای مشاهده نشست‌ها انتخاب کنید.');
-                try { var users = await api('/users'); cache.users = users.users.data || []; body.innerHTML = '<form class="session-picker panel-card"><label>کاربر<select name="user_id">' + cache.users.map(function (u) { return '<option value="' + u.id + '">' + escapeHtml(u.name) + ' — ' + escapeHtml(u.email) + '</option>'; }).join('') + '</select></label><button class="secondary-button">نمایش نشست‌ها</button></form><div data-session-list></div>'; }
-                catch (error) { message(error.message, true, true); body.innerHTML = empty(error.message); }
+                try { var users = await api('/users'); if (sequence !== loadSequence) return; cache.users = users.users.data || []; body.innerHTML = '<form class="session-picker panel-card"><label>کاربر<select name="user_id">' + cache.users.map(function (u) { return '<option value="' + u.id + '">' + escapeHtml(u.name) + ' — ' + escapeHtml(u.email) + '</option>'; }).join('') + '</select></label><button class="secondary-button">نمایش نشست‌ها</button></form><div data-session-list></div>'; }
+                catch (error) { if (sequence !== loadSequence) return; message(error.message, true, true); body.innerHTML = empty(error.message); }
                 return;
             }
             setLoading();
             try {
                 if (tab === 'tokens') {
                     var lookup = [];
-                    if (permissionList.includes('users.view') && !cache.users) lookup.push(api('/users').then(function (r) { cache.users = r.users.data || []; }));
-                    if (permissionList.includes('agents.view') && !cache.agents) lookup.push(api('/agents').then(function (r) { cache.agents = r.agents.data || []; }));
-                    if (permissionList.includes('roles.view') && !cache.access) lookup.push(api('/access').then(function (r) { cache.access = r; }));
+                    if (permissionList.includes('users.view') && !cache.users) lookup.push(api('/users').then(function (r) { if (sequence === loadSequence) cache.users = r.users.data || []; }));
+                    if (permissionList.includes('agents.view') && !cache.agents) lookup.push(api('/agents').then(function (r) { if (sequence === loadSequence) cache.agents = r.agents.data || []; }));
+                    if (permissionList.includes('roles.view') && !cache.access) lookup.push(api('/access').then(function (r) { if (sequence === loadSequence) cache.access = r; }));
                     await Promise.all(lookup);
+                    if (sequence !== loadSequence) return;
                 }
-                var result = await api(paths[tab]);
+                var result = await api(paths[tab] + (page ? '?page=' + encodeURIComponent(page) : ''));
+                if (sequence !== loadSequence || activeTab !== tab) return;
                 if (tab === 'users') renderUsers(result);
                 else if (tab === 'agents') renderAgents(result);
                 else if (tab === 'access') renderAccess(result);
                 else if (tab === 'tokens') renderTokens(result);
                 else if (tab === 'events') renderEvents(result);
-            } catch (error) { createButton.hidden = true; body.innerHTML = empty(error.message); message(error.message, true, true); }
+            } catch (error) { if (sequence !== loadSequence || activeTab !== tab) return; createButton.hidden = true; body.innerHTML = empty(error.message); message(error.message, true, true); }
         }
         function renderTwoFactor(enabled) {
             createButton.hidden = true;
@@ -388,7 +412,14 @@
         }
         panel.addEventListener('click', async function (event) {
             var tabButton = event.target.closest('[data-identity-tab]');
-            if (tabButton) return loadTab(tabButton.dataset.identityTab);
+            if (tabButton) {
+                var dirtyForm = panel.querySelector('[data-identity-form][data-dirty="true"]');
+                if (dirtyForm && !window.confirm('فرم ذخیره‌نشده است. از آن خارج می‌شوید؟')) return;
+                if (dirtyForm) dirtyForm.dataset.dirty = 'false';
+                return loadTab(tabButton.dataset.identityTab);
+            }
+            var pageButton = event.target.closest('[data-list-page]');
+            if (pageButton) return loadTab(activeTab, pageButton.dataset.listPage);
             var create = event.target.closest('[data-identity-create]');
             if (create) {
                 if (activeTab === 'users') body.insertAdjacentHTML('afterbegin', '<form class="panel-card identity-form identity-create-form" data-identity-form="create-user"><h3>حساب Human جدید</h3><label>نام<input name="name" required maxlength="255"></label><label>ایمیل<input type="email" name="email" required></label><label>رمز عبور موقت (حداقل ۱۲ نویسه)<input type="password" name="password" minlength="12" required></label><label>انقضای دسترسی<input type="datetime-local" name="access_expires_at"></label><button class="primary-button">ایجاد حساب</button></form>');
@@ -456,6 +487,14 @@
                 try { await authApi('/auth/2fa/disable', { code: new FormData(form).get('code') }); message('تأیید دومرحله‌ای غیرفعال شد.'); }
                 catch (error) { message(error.message, true, true); }
             }
+        });
+        panel.addEventListener('input', function (event) {
+            var form = event.target.closest('[data-identity-form]');
+            if (form) form.dataset.dirty = 'true';
+        });
+        panel.addEventListener('change', function (event) {
+            var form = event.target.closest('[data-identity-form]');
+            if (form) form.dataset.dirty = 'true';
         });
         loadTab('users');
     }
