@@ -32,7 +32,8 @@
                 </div>
                 <div class="content-editor-actions">
                     <span class="editor-save-state" data-editor-save-state aria-live="polite">ذخیره‌نشده</span>
-                    <button class="secondary-button" type="button" data-content-preview>پیش‌نمایش متن</button>
+                    <button class="secondary-button" type="button" data-content-preview>پیش‌نمایش</button>
+                    <button class="secondary-button" type="button" data-editor-publish hidden>انتشار</button>
                     <button class="primary-button" type="submit" data-editor-save>ذخیره</button>
                 </div>
             </header>
@@ -49,31 +50,46 @@
                 </div>
                 <div class="editor-richtext" data-editor-richtext>
                     <div class="editor-toolbar" data-editor-toolbar role="toolbar" aria-label="ابزارهای قالب‌بندی">
-                        <label class="toolbar-select">سبک<select data-editor-heading aria-label="سبک متن"><option value="paragraph">متن</option><option value="1">تیتر ۱</option><option value="2">تیتر ۲</option><option value="3">تیتر ۳</option><option value="4">تیتر ۴</option><option value="5">تیتر ۵</option><option value="6">تیتر ۶</option></select></label>
-                        <button type="button" data-editor-command="bold" aria-label="ضخیم" title="ضخیم"><strong>ض</strong></button>
-                        <button type="button" data-editor-command="italic" aria-label="خمیده" title="خمیده"><em>خ</em></button>
-                        <button type="button" data-editor-command="underline" aria-label="زیرخط" title="زیرخط"><u>ز</u></button>
-                        <button type="button" data-editor-command="strike" aria-label="خط‌خورده" title="خط‌خورده"><s>خ</s></button>
-                        <label class="toolbar-color" title="رنگ متن">رنگ<input type="color" data-editor-color value="#12363d" aria-label="رنگ متن"></label>
-                        <button type="button" data-editor-command="align-right" aria-label="تراز راست" title="تراز راست">راست</button>
-                        <button type="button" data-editor-command="align-center" aria-label="تراز وسط" title="تراز وسط">وسط</button>
-                        <button type="button" data-editor-command="align-left" aria-label="تراز چپ" title="تراز چپ">چپ</button>
-                        <button type="button" data-editor-command="align-justify" aria-label="تراز دوطرفه" title="تراز دوطرفه">دوطرفه</button>
-                        <button type="button" data-editor-command="bullet-list" aria-label="فهرست نشانه‌دار" title="فهرست نشانه‌دار">• فهرست</button>
-                        <button type="button" data-editor-command="ordered-list" aria-label="فهرست شماره‌دار" title="فهرست شماره‌دار">۱. فهرست</button>
-                        <button type="button" data-editor-command="blockquote" aria-label="نقل‌قول" title="نقل‌قول">نقل‌قول</button>
-                        <button type="button" data-editor-command="code-block" aria-label="بلوک کد" title="بلوک کد">کد</button>
-                        <button type="button" data-editor-command="link" aria-label="پیوند" title="افزودن پیوند">پیوند</button>
-                        <button type="button" data-editor-command="unlink" aria-label="حذف پیوند" title="حذف پیوند">حذف پیوند</button>
-                        <button type="button" data-editor-command="table" aria-label="جدول" title="افزودن جدول">جدول</button>
-                        <button type="button" data-editor-command="table-row" aria-label="افزودن ردیف" title="افزودن ردیف">+ ردیف</button>
-                        <button type="button" data-editor-command="table-column" aria-label="افزودن ستون" title="افزودن ستون">+ ستون</button>
-                        <button type="button" data-editor-command="table-delete" aria-label="حذف جدول" title="حذف جدول">حذف جدول</button>
-                        <button type="button" data-editor-command="image" aria-label="تصویر" title="افزودن تصویر">تصویر</button>
-                        <button type="button" data-editor-command="direction-rtl" aria-label="نوشتار راست‌به‌چپ" title="راست‌به‌چپ">RTL</button>
-                        <button type="button" data-editor-command="direction-ltr" aria-label="نوشتار چپ‌به‌راست" title="چپ‌به‌راست">LTR</button>
-                        <button type="button" data-editor-command="undo" aria-label="واگرد" title="واگرد">↶</button>
-                        <button type="button" data-editor-command="redo" aria-label="ازنو" title="ازنو">↷</button>
+                        <div class="toolbar-main-group" aria-label="ابزارهای پرکاربرد">
+                            <button type="button" class="toolbar-mark" data-editor-command="bold" aria-label="ضخیم" title="ضخیم"><strong>B</strong></button>
+                            <button type="button" class="toolbar-mark" data-editor-command="italic" aria-label="خمیده" title="خمیده"><em>I</em></button>
+                            <button type="button" class="toolbar-mark" data-editor-command="underline" aria-label="زیرخط" title="زیرخط"><u>U</u></button>
+                            <button type="button" data-editor-command="bullet-list" aria-label="فهرست نشانه‌دار" title="فهرست نشانه‌دار"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></button>
+                            <button type="button" data-editor-command="link" aria-label="افزودن پیوند" title="افزودن پیوند"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 13.5a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7M14 10.5a5 5 0 0 0-7.1 0l-3 3A5 5 0 0 0 11 20.6l1.7-1.7"/></svg></button>
+                            <button type="button" data-editor-command="undo" aria-label="واگرد" title="واگرد"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h9a7 7 0 0 1 7 7v3"/></svg></button>
+                            <button type="button" data-editor-command="redo" aria-label="ازنو" title="ازنو"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5m5 5h-9a7 7 0 0 0-7 7v3"/></svg></button>
+                        </div>
+                        <details class="editor-overflow-menu" open>
+                            <summary aria-label="ابزارهای بیشتر" title="ابزارهای بیشتر"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg><span>بیشتر</span></summary>
+                            <div class="editor-overflow-tools">
+                                <div class="toolbar-tool-group" aria-label="ساختار متن">
+                                    <label class="toolbar-select" title="سبک متن">سبک<select data-editor-heading aria-label="سبک متن"><option value="paragraph">متن</option><option value="1">تیتر ۱</option><option value="2">تیتر ۲</option><option value="3">تیتر ۳</option><option value="4">تیتر ۴</option><option value="5">تیتر ۵</option><option value="6">تیتر ۶</option></select></label>
+                                    <button type="button" data-editor-command="strike" aria-label="خط‌خورده" title="خط‌خورده"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16M7 7a5 5 0 0 1 9-3M17 17a5 5 0 0 1-9 3"/></svg></button>
+                                    <label class="toolbar-color" title="رنگ متن">رنگ<input type="color" data-editor-color value="#12363d" aria-label="رنگ متن"></label>
+                                </div>
+                                <div class="toolbar-tool-group" aria-label="چیدمان پاراگراف">
+                                    <button type="button" data-editor-command="align-right" aria-label="تراز راست" title="تراز راست"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16M8 9h12M4 13h16M8 17h12"/></svg></button>
+                                    <button type="button" data-editor-command="align-center" aria-label="تراز وسط" title="تراز وسط"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16M7 9h10M4 13h16M7 17h10"/></svg></button>
+                                    <button type="button" data-editor-command="align-left" aria-label="تراز چپ" title="تراز چپ"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16M4 9h12M4 13h16M4 17h12"/></svg></button>
+                                    <button type="button" data-editor-command="align-justify" aria-label="تراز دوطرفه" title="تراز دوطرفه"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16M4 9h16M4 13h16M4 17h16"/></svg></button>
+                                    <button type="button" data-editor-command="ordered-list" aria-label="فهرست شماره‌دار" title="فهرست شماره‌دار"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 6h11M10 12h11M10 18h11M4 5h2v3M4 11h2l-2 2h2M4 17h2v2H4"/></svg></button>
+                                </div>
+                                <div class="toolbar-tool-group" aria-label="درج محتوا">
+                                    <button type="button" data-editor-command="blockquote" aria-label="نقل‌قول" title="نقل‌قول"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 11H5a3 3 0 0 1 3-3m11 3h-5a3 3 0 0 1 3-3M5 11v5h5v-5m4 0v5h5v-5"/></svg></button>
+                                    <button type="button" data-editor-command="code-block" aria-label="بلوک کد" title="بلوک کد"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-13-2 16"/></svg></button>
+                                    <button type="button" data-editor-command="unlink" aria-label="حذف پیوند" title="حذف پیوند"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 13.5a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7M14 10.5a5 5 0 0 0-7.1 0l-3 3A5 5 0 0 0 11 20.6l1.7-1.7M4 4l16 16"/></svg></button>
+                                    <button type="button" data-editor-command="table" aria-label="افزودن جدول" title="افزودن جدول"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/></svg></button>
+                                    <button type="button" data-editor-command="table-row" aria-label="افزودن ردیف جدول" title="افزودن ردیف"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16M4 11h16M4 17h10M8 14v6m-3-3h6"/></svg></button>
+                                    <button type="button" data-editor-command="table-column" aria-label="افزودن ستون جدول" title="افزودن ستون"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4v16M11 4v16M17 4v10m-3-3h6m-3-3v6"/></svg></button>
+                                    <button type="button" data-editor-command="table-delete" aria-label="حذف جدول" title="حذف جدول"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16M6 9h12v10H6zM9 12l6 4m0-4-6 4"/></svg></button>
+                                    <button type="button" data-editor-command="image" aria-label="افزودن تصویر" title="افزودن تصویر"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m4 17 5-5 3 3 3-4 5 6"/></svg></button>
+                                </div>
+                                <div class="toolbar-tool-group" aria-label="جهت نوشتار">
+                                    <button type="button" data-editor-command="direction-rtl" aria-label="راست‌به‌چپ" title="جهت راست‌به‌چپ"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h11m-5-5 5 5-5 5M4 18h16"/></svg></button>
+                                    <button type="button" data-editor-command="direction-ltr" aria-label="چپ‌به‌راست" title="جهت چپ‌به‌راست"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 6H4m16 6H9m5-5-5 5 5 5m6 1H4"/></svg></button>
+                                </div>
+                            </div>
+                        </details>
                     </div>
                     <div class="editor-body" data-tiptap-root dir="rtl" aria-label="متن مطلب"></div>
                     <textarea name="body" class="editor-body-value" tabindex="-1" aria-hidden="true"></textarea>

@@ -20,6 +20,9 @@
     var scrollPositions = {};
     var currentRoute = 'dashboard';
     var historyIndex = Number.isInteger(history.state && history.state.adminIndex) ? history.state.adminIndex : 0;
+    var editorToolsBreakpoint = window.matchMedia('(max-width: 760px)');
+    function syncEditorToolMenus() { document.querySelectorAll('[data-editor-toolbar] .editor-overflow-menu').forEach(function (menu) { menu.open = !editorToolsBreakpoint.matches; }); }
+    editorToolsBreakpoint.addEventListener('change', syncEditorToolMenus);
 
     try { permissionList = JSON.parse(shell.dataset.permissions || '[]'); } catch (error) { permissionList = []; }
 
@@ -745,7 +748,7 @@
             if (!editorOpen || isTaxonomy() || form.elements.namedItem('desired_status').value !== 'draft') return;
             if (!form.elements.namedItem('title').value.trim() || !form.elements.namedItem('body').value.trim()) return;
             if (editorFingerprint() === lastSavedFingerprint) return;
-            autosaveTimer = window.setTimeout(function () { saveDraftAutomatically(); }, 1200);
+            autosaveTimer = window.setTimeout(function () { saveDraftAutomatically(); }, 5000);
         }
         function resetForm() {
             window.clearTimeout(autosaveTimer);
@@ -778,6 +781,9 @@
                 window.history.pushState({ ...(history.state || {}), adminRoute: currentRoute, adminIndex: historyIndex, editorOpen: true, editorKind: kind, editorId: editing ? editing.id : null }, '', window.location.href);
             }
             var firstTab = isTaxonomy() ? 'details' : 'content';
+            var publishButton = panel.querySelector('[data-editor-publish]');
+            publishButton.hidden = isTaxonomy() || !can(kind + '.publish');
+            syncEditorToolMenus();
             panel.querySelectorAll('[data-editor-tab]').forEach(function (button) { button.hidden = isTaxonomy() ? button.dataset.editorTab !== 'details' : button.dataset.editorTab === 'history' && !can(kind + '.revisions-view'); });
             panel.querySelector('[data-editor-richtext]').hidden = isTaxonomy();
             setEditorTab(firstTab);
@@ -1067,7 +1073,19 @@
             if (event.target.closest('[data-preview-close]')) previewDialog.close();
             if (event.target.closest('[data-content-preview]')) { syncEditorBody(); panel.querySelector('[data-preview-text]').textContent = richEditor ? richEditor.getText() : form.elements.namedItem('body').value; previewDialog.showModal(); }
             var editorTab = event.target.closest('[data-editor-tab]'); if (editorTab) return setEditorTab(editorTab.dataset.editorTab);
-            var editorCommand = event.target.closest('[data-editor-command]'); if (editorCommand) return runEditorCommand(editorCommand.dataset.editorCommand);
+            if (event.target.closest('[data-editor-publish]')) {
+                if (saveInFlight || !can(kind + '.publish')) return;
+                form.elements.namedItem('desired_status').value = 'published';
+                form.elements.namedItem('scheduled_at').required = false;
+                form.requestSubmit();
+                return;
+            }
+            var editorCommand = event.target.closest('[data-editor-command]');
+            if (editorCommand) {
+                runEditorCommand(editorCommand.dataset.editorCommand);
+                if (editorCommand.closest('.editor-overflow-menu') && editorToolsBreakpoint.matches) editorCommand.closest('.editor-overflow-menu').open = false;
+                return;
+            }
             if (event.target.matches('[data-content-select-all]')) panel.querySelectorAll('[data-content-select]').forEach(function (input) { input.checked = event.target.checked; });
             if (event.target.closest('[data-content-apply-bulk]')) applyBulk();
             if (event.target.matches('[data-content-select], [data-content-select-all]')) updateBulkCount();

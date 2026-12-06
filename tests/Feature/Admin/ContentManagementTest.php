@@ -62,6 +62,9 @@ class ContentManagementTest extends TestCase
             ->assertSee('data-editor-tab="details"', false)
             ->assertSee('data-editor-tab="seo"', false)
             ->assertSee('data-editor-tab="history"', false)
+            ->assertSee('data-editor-publish', false)
+            ->assertSee('editor-overflow-menu', false)
+            ->assertSee('aria-label="افزودن پیوند"', false)
             ->assertSee('admin-assets/tiptap-editor.js', false)
             ->assertSee('data-content-kind="categories"', false);
 

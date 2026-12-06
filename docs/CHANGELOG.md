@@ -1,5 +1,12 @@
 # تغییرات
 
+## Unreleased — Phase 5.3.2 Editor Responsive UI — 2026-12-06
+
+### Changed
+
+- محدودسازی منبع اسکرول افقی به جدول‌های عریض، گروه‌بندی toolbar، SVG محلی با Tooltip فارسی، منوی ابزار تکمیلی موبایل و sticky actions؛
+- افزایش مکث autosave پیش‌نویس به ۵ ثانیه و دسترسی سریع انتشار برای کاربران مجاز.
+
 ## Unreleased — Phase 5.3.2 Tiptap Editor — 2026-12-06
 
 ### Added
