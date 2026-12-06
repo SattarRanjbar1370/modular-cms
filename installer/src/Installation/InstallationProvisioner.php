@@ -9,6 +9,7 @@ use App\Support\PermissionCatalog;
 use Installer\Database\DatabaseConfig;
 use Installer\Database\DatabaseInspectionResult;
 use Installer\Database\DatabasePreflight;
+use Installer\Database\SchemaContract;
 use Installer\Security\SetupTokenStore;
 use Installer\Sql\SqlRunner;
 use Installer\State\InstallationJournal;
@@ -293,7 +294,7 @@ final class InstallationProvisioner
 
     private function assertInitialized(DatabaseInspectionResult $inspection): void
     {
-        if ($inspection->status !== 'cms_initialized' || ! $inspection->canProceed || count($inspection->history) !== 5 || $inspection->missingStructure !== []) {
+        if ($inspection->status !== 'cms_initialized' || ! $inspection->canProceed || count($inspection->history) !== count(SchemaContract::versions()) || $inspection->missingStructure !== []) {
             throw new InstallationException('INSTALLATION_SCHEMA_NOT_READY', 'The complete CMS schema and SQL history are not ready.');
         }
         foreach ($inspection->history as $record) {

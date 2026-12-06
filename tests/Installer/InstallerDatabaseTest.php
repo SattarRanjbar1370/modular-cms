@@ -84,16 +84,16 @@ final class InstallerDatabaseTest extends TestCase
         $result = $this->runner()->run($this->pdo, $this->config);
 
         $this->assertSame('applied', $result->status);
-        $this->assertCount(5, $result->versions);
+        $this->assertCount(count($this->catalog->versions()), $result->versions);
         $inspection = $this->preflight->inspect($this->pdo);
         $this->assertSame('cms_initialized', $inspection->status);
         $this->assertSame([], $inspection->missingStructure);
-        $this->assertCount(5, $this->history->rows($this->pdo));
+        $this->assertCount(count($this->catalog->versions()), $this->history->rows($this->pdo));
         $this->assertSame(['applied'], array_values(array_unique(array_column($this->history->rows($this->pdo), 'status'))));
 
         $rerun = $this->runner()->run($this->pdo, $this->config);
         $this->assertSame('already_applied', $rerun->status);
-        $this->assertCount(5, $rerun->versions);
+        $this->assertCount(count($this->catalog->versions()), $rerun->versions);
     }
 
     public function test_updater_environment_preflight_uses_real_schema_and_sql_history(): void
@@ -106,7 +106,7 @@ final class InstallerDatabaseTest extends TestCase
             VersionCatalog::fromProjectRoot($this->projectRoot()),
         );
 
-        $this->assertSame('0.5.0', $preflight->schemaVersion());
+        $this->assertSame('0.6.0', $preflight->schemaVersion());
         $this->assertSame('mysql', $preflight->databaseDriver());
         $this->assertSame('mysql', $preflight->databaseType());
         $this->assertNotSame('', $preflight->databaseVersion());
@@ -181,7 +181,7 @@ final class InstallerDatabaseTest extends TestCase
         $result = $this->runner()->run($this->pdo, $this->config);
 
         $this->assertSame('applied', $result->status);
-        $this->assertCount(5, $this->history->rows($this->pdo));
+        $this->assertCount(count($this->catalog->versions()), $this->history->rows($this->pdo));
         $this->assertSame(['applied'], array_values(array_unique(array_column($this->history->rows($this->pdo), 'status'))));
     }
 
@@ -336,7 +336,7 @@ final class InstallerDatabaseTest extends TestCase
 
     public function test_catalog_detects_missing_versions_and_parser_handles_literals(): void
     {
-        $this->assertCount(5, $this->catalog->versions());
+        $this->assertCount(6, $this->catalog->versions());
         $this->assertSame(hash_file('sha256', $this->catalog->versions()[0]->path), $this->catalog->versions()[0]->checksum);
         $this->assertCount(1, SqlScriptParser::split("INSERT INTO t (value) VALUES ('a;b'); -- comment\n"));
 
