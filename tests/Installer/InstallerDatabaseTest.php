@@ -336,7 +336,7 @@ final class InstallerDatabaseTest extends TestCase
 
     public function test_catalog_detects_missing_versions_and_parser_handles_literals(): void
     {
-        $this->assertCount(6, $this->catalog->versions());
+        $this->assertCount(7, $this->catalog->versions());
         $this->assertSame(hash_file('sha256', $this->catalog->versions()[0]->path), $this->catalog->versions()[0]->checksum);
         $this->assertCount(1, SqlScriptParser::split("INSERT INTO t (value) VALUES ('a;b'); -- comment\n"));
 

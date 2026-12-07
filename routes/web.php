@@ -11,6 +11,7 @@ use App\Http\Controllers\Content\SeoController;
 use App\Http\Controllers\Content\TaxonomyController;
 use App\Http\Controllers\Identity\AuthenticationController;
 use App\Http\Controllers\Identity\OwnershipController;
+use App\Http\Controllers\Media\MediaController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function (VersionInfo $version) {
@@ -18,6 +19,14 @@ Route::get('/', function (VersionInfo $version) {
 });
 
 Route::get('/robots.txt', [SeoController::class, 'robots'])->name('seo.robots');
+Route::get('/media/{media}/{variant?}', [MediaController::class, 'publicFile'])->where('variant', 'optimized|thumbnail|original')->name('media.public');
+Route::prefix('admin/media')->middleware(['auth:web', 'active.user', 'maintenance.write'])->group(function (): void {
+    Route::get('/', [MediaController::class, 'index'])->middleware('permission:media.view');
+    Route::post('/upload', [MediaController::class, 'upload'])->middleware('permission:media.create');
+    Route::put('/{media}', [MediaController::class, 'update'])->middleware('permission:media.update');
+    Route::delete('/{media}', [MediaController::class, 'destroy'])->middleware('permission:media.delete');
+    Route::get('/{media}/file/{variant?}', [MediaController::class, 'file'])->where('variant', 'optimized|thumbnail|original')->middleware('permission:media.view');
+});
 Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('seo.sitemap');
 
 Route::get('/posts/{slug}', [PublicContentController::class, 'post'])->where('slug', '[^/]+')->name('public.posts.show');

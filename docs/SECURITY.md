@@ -70,7 +70,7 @@
 
 ## محدودیت فاز
 
-Password reset از broker Laravel استفاده می‌کند، اما notification و تجربه کامل پنل در فاز پنل تکمیل می‌شود. Installer، updater، backup/recovery عملیاتی، media و کنترل resource اختصاصی محتوا هنوز پیاده‌سازی نشده‌اند.
+Password reset از broker Laravel استفاده می‌کند، اما notification و تجربه کامل پنل در فازهای بعد تکمیل می‌شود. رسانه در ۵.۴.۱ روی دیسک private نگه‌داری می‌شود؛ نوع فایل با Fileinfo تعیین، تصاویر با GD پردازش، فایل عمومی فقط از route محدود و با nosniff ارائه، فایل خصوصی با مجوز و Resource Scope کنترل، و حذف رسانه‌های دارای ارجاع رد می‌شود. نصاب، updater و backup/recovery عملیاتی در مراحل مربوط به خود تکمیل می‌شوند.
 
 ## یکپارچه‌سازی هسته فاز ۲.۴
 

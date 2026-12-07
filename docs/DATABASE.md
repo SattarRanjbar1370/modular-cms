@@ -51,3 +51,7 @@ Media، theme، update و backup در فازهای مربوط تکمیل خوا�
 ## اجرای مستقل نصاب در فاز ۳.۲
 
 نصاب مستقل با PDO به MySQL متصل می‌شود و پیش از هر تغییر، وضعیت دیتابیس، مجوزها، charset، collation و جدول‌های نامرتبط را بررسی می‌کند. تاریخچه اجرای SQL در `cms_schema_versions` با checksum و وضعیت recovery ثبت می‌شود. اجرای هم‌زمان با lock فایل و advisory lock دیتابیس کنترل می‌شود. این مسیر به `modular_cms_local` یا migrationهای Laravel متصل نمی‌شود و marker نصب واقعی را فعال نمی‌کند.
+
+## فاز ۵.۴.۱ — کتابخانه رسانه
+
+Migration `2026_12_06_000800_create_media_library_tables.php` و SQL مستقل `database/versions/0007_media_library.sql` جداول `media_assets` و `media_usages` را به‌صورت افزایشی ایجاد می‌کنند. SQLهای 0001 تا 0006 تغییر نکرده‌اند. `media_assets` metadata و مسیرهای فایل خصوصی را نگه می‌دارد؛ `media_usages` برای اتصال polymorphic رسانه به محتوا و گالری آماده است. نسخه schema به `0.7.0` و سطح SQL به 7 رسیده است.

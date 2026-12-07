@@ -3,7 +3,9 @@
 namespace App\Contracts\Modules;
 
 use App\Models\Agent;
+use App\Models\MediaAsset;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 
 interface MediaManager
 {
@@ -22,4 +24,16 @@ interface MediaManager
     public function usages(string $mediaId): array;
 
     public function canDelete(User|Agent $actor, string $mediaId): bool;
+
+    /** @return array<string, mixed> */
+    public function upload(UploadedFile $file, User|Agent $actor, ?string $category = null): array;
+
+    /** @return array<string, mixed> */
+    public function present(MediaAsset $asset): array;
+
+    public function delete(string $mediaId, User|Agent $actor): void;
+
+    public function storageUsageBytes(?array $mediaIds = null): int;
+
+    public function maxUploadBytes(): int;
 }

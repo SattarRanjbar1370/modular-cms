@@ -9,6 +9,7 @@ use App\Http\Controllers\Identity\AgentController;
 use App\Http\Controllers\Identity\IdentityController;
 use App\Http\Controllers\Identity\TokenController;
 use App\Http\Controllers\Identity\UserController;
+use App\Http\Controllers\Media\MediaController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->middleware(['auth:api', 'throttle:api', 'operation.limit', 'maintenance.write'])->group(function (): void {
@@ -37,6 +38,12 @@ Route::prefix('v1')->middleware(['auth:api', 'throttle:api', 'operation.limit', 
     Route::put('/settings/{settingKey}', [SettingsController::class, 'update'])
         ->where('settingKey', '[A-Za-z0-9._:-]+')
         ->middleware('permission:settings.update');
+
+    Route::get('/media', [MediaController::class, 'index']);
+    Route::post('/media/upload', [MediaController::class, 'upload']);
+    Route::put('/media/{media}', [MediaController::class, 'update'])->middleware('permission:media.update');
+    Route::delete('/media/{media}', [MediaController::class, 'destroy'])->middleware('permission:media.delete');
+    Route::get('/media/{media}/file/{variant?}', [MediaController::class, 'file'])->where('variant', 'optimized|thumbnail|original')->middleware('permission:media.view');
 
     Route::get('/posts', [PostController::class, 'index']);
     Route::post('/posts', [PostController::class, 'store']);

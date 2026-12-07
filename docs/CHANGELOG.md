@@ -1,3 +1,6 @@
+## Unreleased
+- Phase 5.4.1: add private media library, validated multi-upload, image derivatives, metadata and permissioned APIs.
+
 # تغییرات
 
 ## Unreleased — Phase 5.3.4 Content Acceptance — 2026-12-06

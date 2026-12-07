@@ -59,6 +59,14 @@ class SettingsService
         });
     }
 
+    /** Internal service access for module settings; never expose this directly through HTTP. */
+    public function get(string $key, mixed $default = null): mixed
+    {
+        $setting = $this->find(SettingKey::normalize($key));
+
+        return $setting ? Cache::remember($this->cacheKey($key), self::CACHE_TTL_SECONDS, fn (): mixed => $this->decodedValue($setting, $default)) : $default;
+    }
+
     public function getPublic(string $key, mixed $default = null): mixed
     {
         $key = SettingKey::normalize($key);

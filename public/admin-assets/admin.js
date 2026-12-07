@@ -120,7 +120,7 @@
         scrollPositions[currentRoute] = window.scrollY;
         currentRoute = route;
         var definition = routes[route];
-        if (shellCreateButton) shellCreateButton.hidden = route === 'users';
+        if (shellCreateButton) shellCreateButton.hidden = route === 'users' || route === 'media';
         title.textContent = definition.title;
         subtitle.textContent = definition.subtitle;
         documentTitle.textContent = definition.title + ' | ' + shell.dataset.cmsName;
@@ -129,6 +129,10 @@
         });
         if (route === 'dashboard') {
             content.innerHTML = dashboardMarkup;
+        } else if (route === 'media') {
+            var mediaTemplate = document.querySelector('[data-media-template]');
+            content.innerHTML = mediaTemplate ? mediaTemplate.innerHTML : '<section class="panel-card">کتابخانه رسانه در دسترس نیست.</section>';
+            initializeMedia(content.querySelector('[data-media-panel]'));
         } else if (route === 'users') {
             var identityTemplate = document.querySelector('[data-identity-template]');
             content.innerHTML = identityTemplate ? identityTemplate.innerHTML : '<section class="panel-card"><p>بخش مدیریت هویت در دسترس نیست.</p></section>';
@@ -1179,5 +1183,44 @@
                 else openCreate();
             }, 0);
         }
+    }
+
+    function initializeMedia(panel) {
+        if (!panel) return;
+        var csrf = panel.dataset.csrf, page = 1, generation = 0, layout = 'grid', searchTimer;
+        var results = panel.querySelector('[data-media-results]'), pagination = panel.querySelector('[data-media-pagination]');
+        var canCreate = permissionList.indexOf('media.create') !== -1, canEdit = permissionList.indexOf('media.update') !== -1, canDelete = permissionList.indexOf('media.delete') !== -1;
+        panel.querySelector('.media-upload-panel').hidden = !canCreate;
+        var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); };
+        var size = function (b) { var u = ['بایت', 'کیلوبایت', 'مگابایت', 'گیگابایت'], n = Number(b || 0), i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(n) + ' ' + u[i]; };
+        async function req(url, method, body) {
+            var h = { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf };
+            if (!(body instanceof FormData)) h['Content-Type'] = 'application/json';
+            var r = await fetch(url, { method: method || 'GET', credentials: 'same-origin', headers: h, body: body instanceof FormData ? body : (body ? JSON.stringify(body) : undefined) });
+            var d = await r.json().catch(function () { return {}; }); if (!r.ok) throw new Error(d.message || 'درخواست انجام نشد.'); return d;
+        }
+        function thumb(m) { var u = m.thumbnail_url || (m.mime_type.indexOf('image/') === 0 ? '/admin/media/' + encodeURIComponent(m.id) + '/file/thumbnail' : ''); return u ? '<img class="media-thumb" src="' + esc(u) + '" alt="' + esc(m.alt_text || m.title || '') + '" loading="lazy">' : '<div class="media-file-mark">PDF</div>'; }
+        function form(m) {
+            if (!canEdit && !canDelete) return '';
+            var disabled = canEdit ? '' : ' disabled';
+            return '<form class="media-edit-form" data-media-edit="' + esc(m.id) + '"><label>عنوان<input name="title" maxlength="255" value="' + esc(m.title) + '"' + disabled + '></label><label>متن جایگزین<input name="alt_text" maxlength="500" value="' + esc(m.alt_text) + '"' + disabled + '></label><label>توضیحات<textarea name="description" maxlength="5000"' + disabled + '>' + esc(m.description) + '</textarea></label><div class="media-edit-actions"><input name="category" maxlength="100" placeholder="دسته‌بندی" value="' + esc(m.category) + '"' + disabled + '><select name="visibility"' + disabled + '><option value="public" ' + (m.visibility === 'public' ? 'selected' : '') + '>عمومی</option><option value="private" ' + (m.visibility === 'private' ? 'selected' : '') + '>خصوصی</option></select><button class="secondary-button" type="submit"' + (canEdit ? '' : ' hidden') + '>ذخیره مشخصات</button><button class="danger-button" type="button" data-media-delete="' + esc(m.id) + '"' + (canDelete ? '' : ' hidden') + '>حذف</button></div></form>';
+        }
+        function render(d) {
+            var items = d.data || [];
+            panel.querySelector('[data-media-summary]').textContent = 'فضای مصرف‌شده: ' + size(d.storage.used_bytes) + ' · حداکثر حجم هر فایل: ' + size(d.storage.max_upload_bytes) + ' · ' + new Intl.NumberFormat('fa-IR').format(d.meta.total) + ' فایل';
+            var cat = panel.querySelector('[data-media-category]'), old = cat.value; cat.innerHTML = '<option value="">همه دسته‌بندی‌ها</option>' + (d.categories || []).map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + '</option>'; }).join(''); cat.value = old;
+            if (!items.length) results.innerHTML = '<div class="media-empty">رسانه‌ای برای نمایش پیدا نشد.</div>';
+            else if (layout === 'table') results.innerHTML = '<div class="identity-table-wrap"><table class="identity-table"><thead><tr><th>پیش‌نمایش</th><th>نام فایل</th><th>نوع و حجم</th><th>مشخصات</th></tr></thead><tbody>' + items.map(function (m) { return '<tr><td>' + thumb(m) + '</td><td>' + esc(m.original_name) + '</td><td>' + esc(m.mime_type) + '<small>' + size(m.size) + '</small></td><td><details><summary>ویرایش</summary>' + form(m) + '</details></td></tr>'; }).join('') + '</tbody></table></div>';
+            else results.innerHTML = '<div class="media-grid">' + items.map(function (m) { return '<article class="media-card">' + thumb(m) + '<div class="media-card-body"><strong>' + esc(m.title || m.original_name) + '</strong><small>' + esc(m.mime_type) + ' · ' + size(m.size) + '</small>' + form(m) + '</div></article>'; }).join('') + '</div>';
+            pagination.innerHTML = '<button class="secondary-button" data-media-page="' + Math.max(1, d.meta.current_page - 1) + '" ' + (d.meta.current_page <= 1 ? 'disabled' : '') + '>قبلی</button><span>صفحه ' + d.meta.current_page + ' از ' + d.meta.last_page + '</span><button class="secondary-button" data-media-page="' + Math.min(d.meta.last_page, d.meta.current_page + 1) + '" ' + (d.meta.current_page >= d.meta.last_page ? 'disabled' : '') + '>بعدی</button>';
+        }
+        async function load() { var id = ++generation, q = new URLSearchParams({ page: page, per_page: 24 }), text = panel.querySelector('[data-media-search]').value, type = panel.querySelector('[data-media-type]').value, category = panel.querySelector('[data-media-category]').value; if (text) q.set('q', text); if (type) q.set('type', type); if (category) q.set('category', category); results.innerHTML = '<div class="media-loading">در حال دریافت کتابخانه…</div>'; try { var d = await req('/admin/media?' + q); if (id === generation) render(d); } catch (e) { if (id === generation) { results.textContent = e.message; toast(e.message, { type: 'error', persistent: true }); } } }
+        panel.querySelector('[data-media-search]').addEventListener('input', function () { clearTimeout(searchTimer); page = 1; searchTimer = setTimeout(load, 250); });
+        panel.querySelector('[data-media-type]').addEventListener('change', function () { page = 1; load(); }); panel.querySelector('[data-media-category]').addEventListener('change', function () { page = 1; load(); });
+        panel.querySelectorAll('[data-media-layout]').forEach(function (b) { b.addEventListener('click', function () { layout = b.dataset.mediaLayout; panel.querySelectorAll('[data-media-layout]').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); load(); }); });
+        panel.addEventListener('click', async function (e) { var p = e.target.closest('[data-media-page]'); if (p) { page = Number(p.dataset.mediaPage); load(); return; } var del = e.target.closest('[data-media-delete]'); if (del) { if (!await confirmAction('این رسانه حذف شود؟ رسانه‌های در حال استفاده قابل حذف نیستند.')) return; try { await req('/admin/media/' + encodeURIComponent(del.dataset.mediaDelete), 'DELETE'); toast('رسانه حذف شد.'); load(); } catch (x) { toast(x.message, { type: 'error', persistent: true }); } } });
+        panel.addEventListener('submit', async function (e) { var f = e.target.closest('[data-media-edit]'); if (!f) return; e.preventDefault(); var b = f.querySelector('[type="submit"]'); b.disabled = true; try { await req('/admin/media/' + encodeURIComponent(f.dataset.mediaEdit), 'PUT', Object.fromEntries(new FormData(f).entries())); toast('مشخصات رسانه ذخیره شد.'); load(); } catch (x) { toast(x.message, { type: 'error', persistent: true }); } finally { b.disabled = false; } });
+        panel.querySelector('[data-media-upload]').addEventListener('click', function () { var input = panel.querySelector('[data-media-files]'), files = input.files; if (!files.length) { toast('ابتدا فایل‌هایی برای بارگذاری انتخاب کنید.'); return; } var fd = new FormData(); Array.from(files).forEach(function (f) { fd.append('files[]', f); }); fd.append('category', panel.querySelector('[data-media-upload-category]').value); var wrap = panel.querySelector('[data-media-progress]'), bar = panel.querySelector('[data-media-progress-bar]'), val = panel.querySelector('[data-media-progress-value]'), label = panel.querySelector('[data-media-progress-label]'), button = panel.querySelector('[data-media-upload]'), xhr = new XMLHttpRequest(); wrap.hidden = false; button.disabled = true; xhr.open('POST', '/admin/media/upload'); xhr.withCredentials = true; xhr.setRequestHeader('Accept', 'application/json'); xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest'); xhr.setRequestHeader('X-CSRF-TOKEN', csrf); xhr.upload.onprogress = function (ev) { if (ev.lengthComputable) { var n = Math.round(ev.loaded * 100 / ev.total); bar.value = n; val.textContent = new Intl.NumberFormat('fa-IR').format(n) + '٪'; label.textContent = 'در حال بارگذاری فایل‌ها'; } }; xhr.onload = function () { button.disabled = false; input.value = ''; var d = {}; try { d = JSON.parse(xhr.responseText); } catch (_) {} if (xhr.status >= 200 && xhr.status < 300) { var bad = (d.results || []).filter(function (x) { return !x.success; }); toast(bad.length ? bad.length + ' فایل بارگذاری نشد.' : 'بارگذاری رسانه انجام شد.', { type: bad.length ? 'error' : 'success', persistent: bad.length > 0 }); page = 1; load(); } else toast(d.message || 'بارگذاری انجام نشد.', { type: 'error', persistent: true }); setTimeout(function () { wrap.hidden = true; }, 1200); }; xhr.onerror = function () { button.disabled = false; toast('ارتباط هنگام بارگذاری قطع شد.', { type: 'error', persistent: true }); }; xhr.send(fd); });
+        load();
     }
 }());

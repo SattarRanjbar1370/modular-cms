@@ -33,7 +33,10 @@ class CheckPermission
     /** @return array{0: ?string, 1: ?string} */
     private function routeResource(Request $request): array
     {
-        foreach ($request->route()?->parameters() ?? [] as $parameter) {
+        foreach ($request->route()?->parameters() ?? [] as $name => $parameter) {
+            if ($name === 'media' && is_string($parameter) && preg_match('/\A[0-9a-f-]{36}\z/i', $parameter) === 1) {
+                return ['media_asset', $parameter];
+            }
             $resource = $parameter instanceof ApiToken ? $parameter->tokenable : $parameter;
             if ($resource instanceof User || $resource instanceof Agent) {
                 return [$this->authorization->resourceType($resource), (string) $resource->getKey()];
