@@ -37,6 +37,9 @@ class CheckPermission
             if ($name === 'media' && is_string($parameter) && preg_match('/\A[0-9a-f-]{36}\z/i', $parameter) === 1) {
                 return ['media_asset', $parameter];
             }
+            if ($name === 'gallery' && is_string($parameter) && preg_match('/\A[0-9a-f-]{36}\z/i', $parameter) === 1) {
+                return ['gallery', $parameter];
+            }
             $resource = $parameter instanceof ApiToken ? $parameter->tokenable : $parameter;
             if ($resource instanceof User || $resource instanceof Agent) {
                 return [$this->authorization->resourceType($resource), (string) $resource->getKey()];

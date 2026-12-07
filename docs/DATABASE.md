@@ -55,3 +55,6 @@ Media، theme، update و backup در فازهای مربوط تکمیل خوا�
 ## فاز ۵.۴.۱ — کتابخانه رسانه
 
 Migration `2026_12_06_000800_create_media_library_tables.php` و SQL مستقل `database/versions/0007_media_library.sql` جداول `media_assets` و `media_usages` را به‌صورت افزایشی ایجاد می‌کنند. SQLهای 0001 تا 0006 تغییر نکرده‌اند. `media_assets` metadata و مسیرهای فایل خصوصی را نگه می‌دارد؛ `media_usages` برای اتصال polymorphic رسانه به محتوا و گالری آماده است. نسخه schema به `0.7.0` و سطح SQL به 7 رسیده است.
+## فاز ۵.۴.۲ — گالری
+
+SQL `0008_galleries.sql` و Migration `2026_12_07_000900_create_galleries.php` جداول `galleries`، `gallery_items` و `gallery_usages` را افزایشی ایجاد می‌کنند. تصاویر فقط با UUID رسانه ارجاع می‌شوند و فایل کپی نمی‌شود. محدودیت‌های Unique و Foreign Key در Migration، SQL Runner و SchemaContract سطح ۸ برابرند. نسخه schema برابر `0.8.0` و سطح SQL برابر ۸ است.

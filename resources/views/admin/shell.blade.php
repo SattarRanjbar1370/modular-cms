@@ -143,6 +143,7 @@
     </main>
 
     <template data-media-template>@include('admin.media')</template>
+    <template data-gallery-template>@include('admin.galleries')</template>
     <template data-identity-template>@include('admin.identity')</template>
     <template data-content-template>@include('admin.content')</template>
 

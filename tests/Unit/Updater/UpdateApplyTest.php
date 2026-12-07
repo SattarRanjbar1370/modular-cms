@@ -84,8 +84,8 @@ final class UpdateApplyTest extends TestCase
 
     public function test_offline_verified_package_can_complete_an_update(): void
     {
-        $package = $this->createPackage('<?php return "after";', '0.7.0');
-        $projectRoot = $this->prepareProject('0.7.0', 7);
+        $package = $this->createPackage('<?php return "after";', '0.8.0');
+        $projectRoot = $this->prepareProject('0.8.0', 8);
         $this->pdo->exec('CREATE TABLE apply_items (id INT UNSIGNED NOT NULL AUTO_INCREMENT, name VARCHAR(100) NOT NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
         $this->pdo->exec("INSERT INTO apply_items (name) VALUES ('before')");
         [$verified, $states] = $this->acquirePackage($package, false);
@@ -101,8 +101,8 @@ final class UpdateApplyTest extends TestCase
 
     public function test_online_verified_package_can_complete_an_update(): void
     {
-        $package = $this->createPackage('<?php return "after";', '0.7.0');
-        $projectRoot = $this->prepareProject('0.7.0', 7);
+        $package = $this->createPackage('<?php return "after";', '0.8.0');
+        $projectRoot = $this->prepareProject('0.8.0', 8);
         $this->pdo->exec('CREATE TABLE apply_items (id INT UNSIGNED NOT NULL AUTO_INCREMENT, name VARCHAR(100) NOT NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
         $this->pdo->exec("INSERT INTO apply_items (name) VALUES ('before')");
         [$verified, $states] = $this->acquirePackage($package, true);

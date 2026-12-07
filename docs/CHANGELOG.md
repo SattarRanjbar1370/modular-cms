@@ -1,4 +1,5 @@
 ## Unreleased
+- Phase 5.4.2: add ordered image galleries, same-origin API, permission checks, metadata, layout options, preview and reference-safe deletion; schema 0.8.0 / SQL 0008.
 - Phase 5.4.1: add private media library, validated multi-upload, image derivatives, metadata and permissioned APIs.
 
 # تغییرات

@@ -9,6 +9,7 @@ use App\Http\Controllers\Identity\AgentController;
 use App\Http\Controllers\Identity\IdentityController;
 use App\Http\Controllers\Identity\TokenController;
 use App\Http\Controllers\Identity\UserController;
+use App\Http\Controllers\Media\GalleryController;
 use App\Http\Controllers\Media\MediaController;
 use Illuminate\Support\Facades\Route;
 
@@ -39,6 +40,12 @@ Route::prefix('v1')->middleware(['auth:api', 'throttle:api', 'operation.limit', 
         ->where('settingKey', '[A-Za-z0-9._:-]+')
         ->middleware('permission:settings.update');
 
+    Route::get('/galleries', [GalleryController::class, 'index'])->middleware('permission:gallery.view');
+    Route::post('/galleries', [GalleryController::class, 'store'])->middleware('permission:gallery.create');
+    Route::get('/galleries/{gallery}', [GalleryController::class, 'show'])->middleware('permission:gallery.view');
+    Route::put('/galleries/{gallery}', [GalleryController::class, 'update'])->middleware('permission:gallery.update');
+    Route::post('/galleries/{gallery}/duplicate', [GalleryController::class, 'duplicate'])->middleware('permission:gallery.create');
+    Route::delete('/galleries/{gallery}', [GalleryController::class, 'destroy'])->middleware('permission:gallery.delete');
     Route::get('/media', [MediaController::class, 'index']);
     Route::post('/media/upload', [MediaController::class, 'upload']);
     Route::put('/media/{media}', [MediaController::class, 'update'])->middleware('permission:media.update');

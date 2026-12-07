@@ -11,6 +11,7 @@ use App\Http\Controllers\Content\SeoController;
 use App\Http\Controllers\Content\TaxonomyController;
 use App\Http\Controllers\Identity\AuthenticationController;
 use App\Http\Controllers\Identity\OwnershipController;
+use App\Http\Controllers\Media\GalleryController;
 use App\Http\Controllers\Media\MediaController;
 use Illuminate\Support\Facades\Route;
 
@@ -26,6 +27,14 @@ Route::prefix('admin/media')->middleware(['auth:web', 'active.user', 'maintenanc
     Route::put('/{media}', [MediaController::class, 'update'])->middleware('permission:media.update');
     Route::delete('/{media}', [MediaController::class, 'destroy'])->middleware('permission:media.delete');
     Route::get('/{media}/file/{variant?}', [MediaController::class, 'file'])->where('variant', 'optimized|thumbnail|original')->middleware('permission:media.view');
+});
+Route::prefix('admin/galleries')->middleware(['auth:web', 'active.user', 'maintenance.write'])->group(function (): void {
+    Route::get('/', [GalleryController::class, 'index'])->middleware('permission:gallery.view');
+    Route::post('/', [GalleryController::class, 'store'])->middleware('permission:gallery.create');
+    Route::get('/{gallery}', [GalleryController::class, 'show'])->middleware('permission:gallery.view');
+    Route::put('/{gallery}', [GalleryController::class, 'update'])->middleware('permission:gallery.update');
+    Route::post('/{gallery}/duplicate', [GalleryController::class, 'duplicate'])->middleware('permission:gallery.create');
+    Route::delete('/{gallery}', [GalleryController::class, 'destroy'])->middleware('permission:gallery.delete');
 });
 Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('seo.sitemap');
 
