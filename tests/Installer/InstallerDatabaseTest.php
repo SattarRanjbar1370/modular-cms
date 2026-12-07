@@ -106,7 +106,7 @@ final class InstallerDatabaseTest extends TestCase
             VersionCatalog::fromProjectRoot($this->projectRoot()),
         );
 
-        $this->assertSame('0.6.0', $preflight->schemaVersion());
+        $this->assertSame('0.7.0', $preflight->schemaVersion());
         $this->assertSame('mysql', $preflight->databaseDriver());
         $this->assertSame('mysql', $preflight->databaseType());
         $this->assertNotSame('', $preflight->databaseVersion());

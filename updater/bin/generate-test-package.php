@@ -32,7 +32,7 @@ $manifestData = [
     'required_php_extensions' => ['openssl', 'sodium', 'zip'],
     'compatible_database_versions' => ['*'],
     'source_schema_version' => $catalog->version('schema')->value,
-    'target_schema_version' => '0.6.0',
+    'target_schema_version' => $catalog->version('schema')->value,
     'release_date' => gmdate(DATE_ATOM),
     'changelog' => 'Local verification package only.',
     'files' => [['path' => 'app/Services/UpdaterTest.php', 'size' => strlen($content), 'sha256' => hash('sha256', $content)]],
