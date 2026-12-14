@@ -11,10 +11,10 @@ use App\Services\AuthorizationService;
 use App\Services\CommentManagerService;
 use App\Services\MessageManagerService;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 class CommunityController extends Controller
@@ -278,7 +278,7 @@ class CommunityController extends Controller
         return ['id' => $message->getKey(), 'sender_name' => $message->sender_name, 'sender_email' => $message->sender_email, 'subject' => $message->subject, 'body' => $message->body, 'status' => $message->status, 'assigned_type' => $message->assigned_type, 'assigned_id' => $message->assigned_id, 'replied_at' => optional($message->replied_at)->toIso8601String(), 'created_at' => optional($message->created_at)->toIso8601String(), 'replies' => $message->replies->map(fn ($reply): array => ['id' => $reply->getKey(), 'body' => $reply->body, 'delivery_status' => $reply->delivery_status, 'created_at' => optional($reply->created_at)->toIso8601String()])->values()];
     }
 
-    /** @param \Illuminate\Contracts\Pagination\LengthAwarePaginator $page */
+    /** @param LengthAwarePaginator $page */
     private function pageMeta($page): array
     {
         return ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()];

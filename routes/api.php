@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CommunityController;
 use App\Http\Controllers\Content\PageController;
 use App\Http\Controllers\Content\PostController;
 use App\Http\Controllers\Content\TaxonomyController;
@@ -11,7 +12,6 @@ use App\Http\Controllers\Identity\TokenController;
 use App\Http\Controllers\Identity\UserController;
 use App\Http\Controllers\Media\GalleryController;
 use App\Http\Controllers\Media\MediaController;
-use App\Http\Controllers\CommunityController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->middleware(['auth:api', 'throttle:api', 'operation.limit', 'maintenance.write'])->group(function (): void {

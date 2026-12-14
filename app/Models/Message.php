@@ -4,8 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 #[Fillable(['sender_name', 'sender_email', 'subject', 'body', 'status', 'assigned_type', 'assigned_id', 'source_ip_hash', 'replied_at', 'archived_at'])]
 class Message extends Model
