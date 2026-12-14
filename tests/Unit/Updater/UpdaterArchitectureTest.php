@@ -40,7 +40,7 @@ class UpdaterArchitectureTest extends TestCase
 
         $this->assertSame('modular-cms', $catalog->productId());
         $this->assertSame('0.2.0-dev', $catalog->version('core')->value);
-        $this->assertSame(8, $catalog->schemaSqlLevel());
+        $this->assertSame(9, $catalog->schemaSqlLevel());
         $this->assertSame('4.1.0', $catalog->version('updater')->value);
     }
 
@@ -117,7 +117,7 @@ class UpdaterArchitectureTest extends TestCase
         $service = new ReleaseDiscoveryService($downgrade, $catalog, new MemoryReleaseCache, new UpdateStateMachine, new RecordingAuditLogger, '8.3.0', '8.0.35');
         $this->assertSame(DiscoveryResult::UP_TO_DATE, $service->check()->status);
 
-        $incompatible = new FakeReleaseProvider([new ReleaseCandidate('2', 'v0.3.0', false, null, ReleaseManifest::fromArray($this->manifest(['version' => '0.3.0', 'compatible_source_versions' => ['^9.0.0']])))]);
+        $incompatible = new FakeReleaseProvider([new ReleaseCandidate('2', 'v0.3.0', false, null, ReleaseManifest::fromArray($this->manifest(['version' => '0.3.0', 'compatible_source_versions' => ['^1.0.0']])))]);
         $service = new ReleaseDiscoveryService($incompatible, $catalog, new MemoryReleaseCache, new UpdateStateMachine, new RecordingAuditLogger, '8.3.0', '8.0.35');
         $this->assertSame(DiscoveryResult::INCOMPATIBLE, $service->check()->status);
     }
@@ -153,8 +153,8 @@ class UpdaterArchitectureTest extends TestCase
             'minimum_updater_version' => '4.1.0',
             'required_php_extensions' => ['openssl', 'sodium'],
             'compatible_database_versions' => ['*'],
-            'source_schema_version' => '0.8.0',
-            'target_schema_version' => '0.8.0',
+            'source_schema_version' => '0.9.0',
+            'target_schema_version' => '0.9.0',
             'release_date' => '2026-12-01T00:00:00+00:00',
             'changelog' => 'Security and maintenance updates.',
             'files' => [['path' => 'app/Services/Example.php', 'size' => 12, 'sha256' => str_repeat('a', 64)]],
