@@ -1,0 +1,4 @@
+<section class="community-workspace" data-messages-panel data-csrf="{{ csrf_token() }}">
+    <div class="community-toolbar"><div><span class="eyebrow">ارتباط با کاربران</span><h2>صندوق پیام‌ها</h2></div><div class="community-filters"><input data-community-search placeholder="جستجو در پیام‌ها…"><select data-community-status><option value="">همه وضعیت‌ها</option><option value="unread">خوانده‌نشده</option><option value="read">خوانده‌شده</option><option value="replied">پاسخ‌داده‌شده</option><option value="archived">بایگانی</option></select></div></div>
+    <div class="community-notice" data-community-notice hidden></div><div class="community-results" data-messages-results aria-live="polite">در حال دریافت پیام‌ها…</div><nav class="community-pagination" data-messages-pagination></nav>
+</section>

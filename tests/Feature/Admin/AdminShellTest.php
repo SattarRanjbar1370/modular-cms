@@ -34,7 +34,12 @@ class AdminShellTest extends TestCase
             ->assertSee('admin-assets/admin.css', false)
             ->assertSee('data-theme-toggle', false)
             ->assertSee('data-sidebar-toggle', false)
-            ->assertSee('data-logout-form', false);
+            ->assertSee('data-logout-form', false)
+            ->assertSee('data-comments-template', false)
+            ->assertSee('data-messages-template', false)
+            ->assertSee('data-settings-template', false)
+            ->assertSee('data-admin-route="updates"', false)
+            ->assertSee('data-admin-route="system"', false);
     }
 
     public function test_users_route_renders_identity_workspace_and_initial_spa_route(): void

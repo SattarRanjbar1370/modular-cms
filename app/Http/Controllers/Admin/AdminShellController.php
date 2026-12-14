@@ -13,7 +13,6 @@ class AdminShellController extends Controller
 {
     /** @var list<string> */
     private const PANEL_PERMISSIONS = [
-        'system.view',
         'posts.view',
         'pages.view',
         'categories.view',
@@ -24,6 +23,8 @@ class AdminShellController extends Controller
         'messages.view',
         'users.view',
         'settings.view',
+        'updates.view',
+        'system.view',
     ];
 
     public function __invoke(Request $request, VersionInfo $version, AuthorizationService $authorization): View
@@ -44,6 +45,8 @@ class AdminShellController extends Controller
             ['key' => 'messages', 'label' => 'پیام‌ها', 'icon' => 'mail', 'permission' => 'messages.view'],
             ['key' => 'users', 'label' => 'کاربران', 'icon' => 'users', 'permission' => 'users.view'],
             ['key' => 'settings', 'label' => 'تنظیمات', 'icon' => 'settings', 'permission' => 'settings.view'],
+            ['key' => 'updates', 'label' => 'به‌روزرسانی', 'icon' => 'refresh', 'permission' => 'updates.view'],
+            ['key' => 'system', 'label' => 'سیستم', 'icon' => 'activity', 'permission' => 'system.view'],
         ];
 
         $navigation = array_values(array_filter(

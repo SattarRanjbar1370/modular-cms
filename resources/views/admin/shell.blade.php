@@ -10,6 +10,7 @@
     <meta name="description" content="پوسته پنل مدیریت Modular CMS">
     <title data-page-document-title>داشبورد | {{ $cms['name'] }}</title>
     <link rel="stylesheet" href="{{ asset('admin-assets/admin.css') }}?v={{ filemtime(public_path('admin-assets/admin.css')) }}">
+    <link rel="stylesheet" href="{{ asset('admin-assets/community.css') }}?v={{ filemtime(public_path('admin-assets/community.css')) }}">
     <script defer src="{{ asset('admin-assets/tiptap-editor.js') }}?v={{ filemtime(public_path('admin-assets/tiptap-editor.js')) }}"></script>
     <script defer src="{{ asset('admin-assets/admin.js') }}?v={{ filemtime(public_path('admin-assets/admin.js')) }}"></script>
 </head>
@@ -43,6 +44,8 @@
         <symbol id="icon-file" viewBox="0 0 24 24"><path d="M5 2h9l6 6v13a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2m8 2v5h5zM7 12h10v2H7zm0 4h10v2H7z"/></symbol>
         <symbol id="icon-clock" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m1 4v5.6l4 2.4-1 1.7-5-3V6z"/></symbol>
         <symbol id="icon-check" viewBox="0 0 24 24"><path d="M9 16.2 4.8 12 3 13.8l6 6L21 7.8 19.2 6z"/></symbol>
+        <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-4l-2 2V4h2v2.2A10 10 0 0 1 22 11zm-16 2a8 8 0 0 0 14 4l2-2v5h-2v-2.2A10 10 0 0 1 2 13z"/></symbol>
+        <symbol id="icon-activity" viewBox="0 0 24 24"><path d="M3 13h4l2-8 4 14 2-6h6v2h-7l-1 4h-2L9 12l-1 3H3z"/></symbol>
     </svg>
     <aside class="admin-sidebar" data-sidebar aria-label="ناوبری اصلی">
         <div class="sidebar-brand">
@@ -147,6 +150,9 @@
     <template data-gallery-template>@include('admin.galleries')</template>
     <template data-identity-template>@include('admin.identity')</template>
     <template data-content-template>@include('admin.content')</template>
+    <template data-comments-template>@include('admin.comments')</template>
+    <template data-messages-template>@include('admin.messages')</template>
+    <template data-settings-template>@include('admin.settings')</template>
 
     <nav class="mobile-nav" data-mobile-nav aria-label="ناوبری موبایل">
         @foreach ($mobileNavigation as $item)

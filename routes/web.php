@@ -4,6 +4,8 @@ use App\Contracts\Core\VersionInfo;
 use App\Http\Controllers\Admin\AdminContentController;
 use App\Http\Controllers\Admin\AdminShellController;
 use App\Http\Controllers\Admin\IdentityManagementController;
+use App\Http\Controllers\AdminSettingsController;
+use App\Http\Controllers\CommunityController;
 use App\Http\Controllers\Content\PageController;
 use App\Http\Controllers\Content\PostController;
 use App\Http\Controllers\Content\PublicContentController;
@@ -13,8 +15,6 @@ use App\Http\Controllers\Identity\AuthenticationController;
 use App\Http\Controllers\Identity\OwnershipController;
 use App\Http\Controllers\Media\GalleryController;
 use App\Http\Controllers\Media\MediaController;
-use App\Http\Controllers\CommunityController;
-use App\Http\Controllers\AdminSettingsController;
 use App\Http\Controllers\SystemController;
 use Illuminate\Support\Facades\Route;
 
@@ -134,6 +134,9 @@ Route::prefix('admin/messages')->middleware(['auth:web', 'active.user', 'mainten
 
 Route::prefix('admin/system')->middleware(['auth:web', 'active.user'])->group(function (): void {
     Route::get('/', [SystemController::class, 'overview'])->middleware('permission:system.view');
+    Route::get('/summary', [SystemController::class, 'summary'])->middleware('permission:settings.view');
+    Route::get('/updater', [SystemController::class, 'updaterStatus'])->middleware('permission:updates.view');
+    Route::post('/updater/check', [SystemController::class, 'checkUpdater'])->middleware(['permission:updates.view', 'maintenance.write', 'throttle:api']);
     Route::get('/health', [SystemController::class, 'overview'])->middleware('permission:diagnostics.view');
     Route::put('/modules/{slug}', [SystemController::class, 'setModule'])->middleware('permission:system.manage');
 });

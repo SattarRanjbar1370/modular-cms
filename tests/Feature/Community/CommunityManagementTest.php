@@ -3,9 +3,10 @@
 namespace Tests\Feature\Community;
 
 use App\Enums\ContentStatus;
-use App\Models\User;
 use App\Models\Post;
+use App\Models\User;
 use App\Services\OwnershipService;
+use App\Services\SettingsService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -15,6 +16,7 @@ final class CommunityManagementTest extends TestCase
     use RefreshDatabase;
 
     private User $owner;
+
     private Post $post;
 
     protected function setUp(): void
@@ -65,8 +67,10 @@ final class CommunityManagementTest extends TestCase
     public function test_system_and_settings_workspace_use_existing_core_services(): void
     {
         $this->getJson('/admin/settings')->assertOk()->assertJsonStructure(['settings']);
+        $this->getJson('/admin/system/summary')->assertOk()->assertJsonStructure(['version', 'health', 'updater']);
         $this->getJson('/admin/system')->assertOk()->assertJsonStructure(['version', 'health', 'modules', 'updater']);
+        $this->getJson('/admin/system/updater')->assertOk()->assertJsonStructure(['updater', 'permissions']);
         $this->putJson('/admin/settings/site.title', ['value' => 'سایت آزمایشی'])->assertOk()->assertJsonPath('setting.value', 'سایت آزمایشی');
-        $this->assertSame('سایت آزمایشی', app(\App\Services\SettingsService::class)->getPublic('site.title'));
+        $this->assertSame('سایت آزمایشی', app(SettingsService::class)->getPublic('site.title'));
     }
 }
