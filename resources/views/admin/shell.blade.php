@@ -28,6 +28,7 @@
         <symbol id="icon-file-text" viewBox="0 0 24 24"><path d="M6 2h8l6 6v13a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2m7 1.8V9h5.2zM8 12v2h8v-2zm0 4v2h8v-2z"/></symbol>
         <symbol id="icon-layout" viewBox="0 0 24 24"><path d="M3 4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3H3zm0 5h8v13H5a2 2 0 0 1-2-2zm10 0h8v11a2 2 0 0 1-2 2h-6z"/></symbol>
         <symbol id="icon-image" viewBox="0 0 24 24"><path d="M4 3h16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2m2 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4m14 11-5-6-4 5-2-2-5 5h16z"/></symbol>
+        <symbol id="icon-gallery" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></symbol>
         <symbol id="icon-message-circle" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-7.5 14l-1 4 4.4-1.1A9 9 0 1 0 12 3m-4 8h8v2H8zm0-4h8v2H8z"/></symbol>
         <symbol id="icon-mail" viewBox="0 0 24 24"><path d="M3 4h18a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2m9 9L3 7v11h18V7zm0-2 7-5H5z"/></symbol>
         <symbol id="icon-users" viewBox="0 0 24 24"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8m7-1a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M2 20v-2a7 7 0 0 1 14 0v2zm15-7a5.8 5.8 0 0 1 5 5.8V20h-4v-2a8.8 8.8 0 0 0-1-4z"/></symbol>

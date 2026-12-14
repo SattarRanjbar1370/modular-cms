@@ -153,7 +153,7 @@
     <dialog class="content-dialog" data-editor-assets-dialog>
         <div class="content-history">
             <div class="panel-heading"><div><span class="eyebrow">کتابخانه رسانه</span><h2 data-asset-dialog-title>انتخاب تصویر</h2></div><button class="icon-button" type="button" data-asset-dialog-close aria-label="بستن">×</button></div>
-            <label class="editor-upload-control">بارگذاری تصویر از دستگاه<input type="file" accept="image/jpeg,image/png,image/gif,image/webp" data-editor-image-upload></label>
+            <label class="editor-upload-control"><span>بارگذاری تصویر از دستگاه</span><span class="file-select-control"><span>انتخاب تصویر</span><input type="file" accept="image/jpeg,image/png,image/gif,image/webp" data-editor-image-upload aria-label="انتخاب تصویر"></span></label>
             <div class="editor-asset-picker" data-editor-asset-picker aria-live="polite"></div>
             <label data-editor-gallery-mode hidden>نحوه نمایش<select data-editor-gallery-display><option value="grid">شبکه‌ای</option><option value="slider">اسلایدی</option></select></label>
             <button type="button" class="primary-button" data-editor-gallery-create hidden>ساخت گالری از تصاویر انتخاب‌شده</button>
