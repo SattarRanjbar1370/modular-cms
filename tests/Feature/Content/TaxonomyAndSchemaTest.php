@@ -41,7 +41,7 @@ class TaxonomyAndSchemaTest extends TestCase
             $this->assertStringContainsString($contract, $sql);
         }
         $this->assertStringNotContainsString('DROP TABLE', strtoupper($sql));
-        $this->assertSame(9, config('version.schema_sql_level'));
+        $this->assertSame(10, config('version.schema_sql_level'));
     }
 
     public function test_versioned_sql_is_independent_and_rerunning_migrations_preserves_content(): void

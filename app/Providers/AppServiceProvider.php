@@ -9,6 +9,8 @@ use App\Contracts\Core\ModuleRegistry;
 use App\Contracts\Core\SiteConfiguration;
 use App\Contracts\Core\VersionInfo;
 use App\Contracts\Modules\MediaManager;
+use App\Contracts\Modules\CommentManager;
+use App\Contracts\Modules\MessageManager;
 use App\Models\Agent;
 use App\Models\User;
 use App\Services\ApiTokenAuthenticator;
@@ -18,6 +20,8 @@ use App\Services\CmsVersionService;
 use App\Services\HealthStatusService;
 use App\Services\LaravelEventDispatcher;
 use App\Services\MediaManagerService;
+use App\Services\CommentManagerService;
+use App\Services\MessageManagerService;
 use App\Services\ModuleRegistryService;
 use App\Services\SettingsService;
 use App\Services\SiteConfigurationService;
@@ -41,6 +45,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(VersionInfo::class, CmsVersionService::class);
         $this->app->singleton(HealthStatus::class, HealthStatusService::class);
         $this->app->singleton(MediaManager::class, MediaManagerService::class);
+        $this->app->singleton(CommentManager::class, CommentManagerService::class);
+        $this->app->singleton(MessageManager::class, MessageManagerService::class);
         $this->app->singleton(MaintenanceCoordinator::class, fn (): MaintenanceCoordinator => new MaintenanceCoordinator((string) config('updater.maintenance_path', storage_path('updater/maintenance.lock'))));
     }
 

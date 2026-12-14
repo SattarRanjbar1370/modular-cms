@@ -11,6 +11,7 @@ use App\Http\Controllers\Identity\TokenController;
 use App\Http\Controllers\Identity\UserController;
 use App\Http\Controllers\Media\GalleryController;
 use App\Http\Controllers\Media\MediaController;
+use App\Http\Controllers\CommunityController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->middleware(['auth:api', 'throttle:api', 'operation.limit', 'maintenance.write'])->group(function (): void {
@@ -85,4 +86,17 @@ Route::prefix('v1')->middleware(['auth:api', 'throttle:api', 'operation.limit', 
     Route::put('/tags/{tag}', [TaxonomyController::class, 'updateTag']);
     Route::delete('/tags/{tag}', [TaxonomyController::class, 'destroyTag']);
     Route::post('/tags/{tag}/restore', [TaxonomyController::class, 'restoreTag'])->withTrashed();
+
+    Route::get('/comments', [CommunityController::class, 'comments'])->middleware('permission:comments.view');
+    Route::post('/comments', [CommunityController::class, 'storeComment'])->middleware('permission:comments.create');
+    Route::post('/comments/{comment}/reply', [CommunityController::class, 'replyComment'])->middleware('permission:comments.update');
+    Route::post('/comments/{comment}/report', [CommunityController::class, 'reportComment']);
+    Route::post('/comments/{comment}/moderate', [CommunityController::class, 'moderateComment'])->middleware('permission:comments.approve');
+
+    Route::get('/messages', [CommunityController::class, 'messages'])->middleware('permission:messages.view');
+    Route::post('/messages', [CommunityController::class, 'storeMessage'])->middleware('permission:messages.create');
+    Route::post('/messages/{message}/read', [CommunityController::class, 'markMessageRead'])->middleware('permission:messages.update');
+    Route::post('/messages/{message}/archive', [CommunityController::class, 'archiveMessage'])->middleware('permission:messages.update');
+    Route::post('/messages/{message}/reply', [CommunityController::class, 'replyMessage'])->middleware('permission:messages.update');
+    Route::post('/messages/{message}/assign', [CommunityController::class, 'assignMessage'])->middleware('permission:messages.update');
 });

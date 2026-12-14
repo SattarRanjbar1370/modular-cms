@@ -13,6 +13,9 @@ use App\Http\Controllers\Identity\AuthenticationController;
 use App\Http\Controllers\Identity\OwnershipController;
 use App\Http\Controllers\Media\GalleryController;
 use App\Http\Controllers\Media\MediaController;
+use App\Http\Controllers\CommunityController;
+use App\Http\Controllers\AdminSettingsController;
+use App\Http\Controllers\SystemController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function (VersionInfo $version) {
@@ -37,6 +40,9 @@ Route::prefix('admin/galleries')->middleware(['auth:web', 'active.user', 'mainte
     Route::delete('/{gallery}', [GalleryController::class, 'destroy'])->middleware('permission:gallery.delete');
 });
 Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('seo.sitemap');
+Route::post('/comments', [CommunityController::class, 'storeComment'])->middleware(['maintenance.write', 'throttle:api']);
+Route::post('/comments/{comment}/report', [CommunityController::class, 'reportComment'])->middleware(['maintenance.write', 'throttle:api']);
+Route::post('/contact', [CommunityController::class, 'storeMessage'])->middleware(['maintenance.write', 'throttle:api']);
 
 Route::get('/posts/{slug}', [PublicContentController::class, 'post'])->where('slug', '[^/]+')->name('public.posts.show');
 Route::get('/pages/{slug}', [PublicContentController::class, 'page'])->where('slug', '[^/]+')->name('public.pages.show');
@@ -108,6 +114,33 @@ Route::prefix('admin/identity')->middleware(['auth:web', 'active.user', 'mainten
     Route::post('/tokens/{token}/revoke', [IdentityManagementController::class, 'tokenAction'])->defaults('action', 'revoke')->middleware('permission:tokens.revoke');
     Route::post('/tokens/{token}/rotate', [IdentityManagementController::class, 'tokenAction'])->defaults('action', 'rotate')->middleware('permission:tokens.rotate');
     Route::get('/events', [IdentityManagementController::class, 'events'])->middleware('permission:audit.view');
+});
+
+Route::prefix('admin/comments')->middleware(['auth:web', 'active.user', 'maintenance.write'])->group(function (): void {
+    Route::get('/', [CommunityController::class, 'comments'])->middleware('permission:comments.view');
+    Route::post('/bulk', [CommunityController::class, 'bulkComments'])->middleware('permission:comments.update');
+    Route::post('/{comment}/moderate', [CommunityController::class, 'moderateComment'])->middleware('permission:comments.approve');
+    Route::delete('/{comment}', [CommunityController::class, 'destroyComment'])->middleware('permission:comments.delete');
+    Route::post('/{comment}/restore', [CommunityController::class, 'restoreComment'])->withTrashed()->middleware('permission:comments.update');
+});
+
+Route::prefix('admin/messages')->middleware(['auth:web', 'active.user', 'maintenance.write'])->group(function (): void {
+    Route::get('/', [CommunityController::class, 'messages'])->middleware('permission:messages.view');
+    Route::post('/{message}/read', [CommunityController::class, 'markMessageRead'])->middleware('permission:messages.update');
+    Route::post('/{message}/archive', [CommunityController::class, 'archiveMessage'])->middleware('permission:messages.update');
+    Route::post('/{message}/reply', [CommunityController::class, 'replyMessage'])->middleware('permission:messages.update');
+    Route::post('/{message}/assign', [CommunityController::class, 'assignMessage'])->middleware('permission:messages.update');
+});
+
+Route::prefix('admin/system')->middleware(['auth:web', 'active.user'])->group(function (): void {
+    Route::get('/', [SystemController::class, 'overview'])->middleware('permission:system.view');
+    Route::get('/health', [SystemController::class, 'overview'])->middleware('permission:diagnostics.view');
+    Route::put('/modules/{slug}', [SystemController::class, 'setModule'])->middleware('permission:system.manage');
+});
+
+Route::prefix('admin/settings')->middleware(['auth:web', 'active.user', 'maintenance.write'])->group(function (): void {
+    Route::get('/', [AdminSettingsController::class, 'index'])->middleware('permission:settings.view');
+    Route::put('/{settingKey}', [AdminSettingsController::class, 'update'])->where('settingKey', '[A-Za-z0-9._:-]+')->middleware('permission:settings.update');
 });
 
 Route::prefix('auth')->middleware('maintenance.write')->group(function (): void {

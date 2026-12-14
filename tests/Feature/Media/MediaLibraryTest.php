@@ -113,11 +113,11 @@ class MediaLibraryTest extends TestCase
         $indexes = Schema::getIndexes('media_assets');
 
         $this->assertStringContainsString('media_checksum_index (checksum)', $sql);
-        $this->assertCount(9, $versions);
-        $this->assertSame('0009_media_checksum_index.sql', basename(end($versions)));
+        $this->assertCount(10, $versions);
+        $this->assertSame('0010_community.sql', basename(end($versions)));
         $this->assertContains('media_checksum_index', array_column($indexes, 'name'));
-        $this->assertSame(9, config('version.schema_sql_level'));
-        $this->assertSame('0.9.0', config('version.schema'));
+        $this->assertSame(10, config('version.schema_sql_level'));
+        $this->assertSame('1.0.0', config('version.schema'));
     }
 
     public function test_unapproved_mime_is_rejected_and_api_permissions_are_enforced(): void
