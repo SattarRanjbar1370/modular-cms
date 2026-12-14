@@ -28,6 +28,7 @@ class ContentService
         private readonly ContentSlugService $slugs,
         private readonly ContentSanitizer $sanitizer,
         private readonly SecurityEventService $events,
+        private readonly ContentReferenceService $references,
     ) {}
 
     /** @param array<string, mixed> $input */
@@ -133,6 +134,7 @@ class ContentService
             } elseif (array_key_exists('parent_id', $snapshot)) {
                 $this->validatePageParent($locked, $snapshot['parent_id']);
             }
+            $this->references->syncSnapshot($locked, $this->snapshot($locked), 'body');
             $newRevision = $this->createRevision($locked, $actor, 'Restored revision '.$revision->version.'.');
             $this->events->audit('content.revision_restored', $actor, $locked, ['revision_id' => $revision->getKey(), 'new_revision_id' => $newRevision->getKey()]);
 
@@ -188,6 +190,7 @@ class ContentService
                     $content->scheduled_at = null;
                     $previousSlug = $content->published_snapshot['slug'] ?? null;
                     $content->published_snapshot = $this->snapshot($content);
+                    $this->references->syncSnapshot($content, (array) $content->published_snapshot, 'published_body');
                     $this->recordSlugRedirect($content, is_string($previousSlug) ? $previousSlug : null);
                     $content->lock_version++;
                     $content->save();
@@ -229,6 +232,7 @@ class ContentService
                     Page::query()->whereKeyNot($content->getKey())->update(['is_homepage' => false]);
                 }
             }
+            $this->references->syncSnapshot($content, $this->snapshot($content), 'body');
             $this->createRevision($content, $actor, $data['change_summary']);
             $this->events->audit(($content instanceof Post ? 'post' : 'page').'.created', $actor, $content);
 
@@ -269,6 +273,7 @@ class ContentService
                     Page::query()->whereKeyNot($locked->getKey())->update(['is_homepage' => false]);
                 }
             }
+            $this->references->syncSnapshot($locked, $this->snapshot($locked), 'body');
             $this->createRevision($locked, $actor, $data['change_summary']);
             $this->events->audit(($locked instanceof Post ? 'post' : 'page').'.updated', $actor, $locked, ['published_snapshot_preserved' => $publishedChange]);
 
@@ -317,6 +322,7 @@ class ContentService
                 if ($target === ContentStatus::Published) {
                     $locked->published_at = now();
                     $locked->published_snapshot = $this->snapshot($locked);
+                    $this->references->syncSnapshot($locked, (array) $locked->published_snapshot, 'published_body');
                     $locked->scheduled_at = null;
                     $this->recordSlugRedirect($locked, is_string($previousSlug) ? $previousSlug : null);
                 }
@@ -632,7 +638,7 @@ class ContentService
         $version = ((int) $content->revision_version) + 1;
         $content->forceFill(['revision_version' => $version])->saveQuietly();
 
-        return ContentRevision::query()->create([
+        $revision = ContentRevision::query()->create([
             'revisionable_type' => $content->getMorphClass(),
             'revisionable_id' => $content->getKey(),
             'version' => $version,
@@ -641,5 +647,8 @@ class ContentService
             'editor_type' => $actor ? $actor->getMorphClass() : 'system',
             'editor_id' => $actor?->getAuthIdentifier() ?? 0,
         ]);
+        $this->references->syncSnapshot($content, $revision->snapshot, 'revision:'.$version);
+
+        return $revision;
     }
 }

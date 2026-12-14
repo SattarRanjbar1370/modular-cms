@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Content;
 
 use App\Http\Controllers\Controller;
+use App\Services\ContentBodyRenderer;
 use App\Services\ContentPresenter;
 use App\Services\ContentService;
 use App\Services\SeoService;
@@ -16,6 +17,7 @@ class PublicContentController extends Controller
         private readonly ContentService $content,
         private readonly ContentPresenter $presenter,
         private readonly SeoService $seo,
+        private readonly ContentBodyRenderer $bodyRenderer,
     ) {}
 
     public function post(string $slug): View|RedirectResponse
@@ -29,6 +31,7 @@ class PublicContentController extends Controller
             return redirect('/posts/'.rawurlencode($target), 301);
         }
         $payload = $this->presenter->public($post);
+        $payload['body'] = $this->bodyRenderer->render((string) ($payload['body'] ?? ''));
         $metadata = $this->seo->metadata($post, $this->seo->publicUrl($post));
 
         return view('content.show', ['content' => $payload, 'seo' => $metadata, 'structuredData' => $this->seo->structuredData($post, $metadata)]);
@@ -45,6 +48,7 @@ class PublicContentController extends Controller
             return redirect('/pages/'.rawurlencode($target), 301);
         }
         $payload = $this->presenter->public($page);
+        $payload['body'] = $this->bodyRenderer->render((string) ($payload['body'] ?? ''));
         $metadata = $this->seo->metadata($page, $this->seo->publicUrl($page));
 
         return view('content.show', ['content' => $payload, 'seo' => $metadata, 'structuredData' => $this->seo->structuredData($page, $metadata)]);

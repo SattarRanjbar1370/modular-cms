@@ -10,3 +10,11 @@ Schema is added by Laravel migration `2026_12_06_000800_create_media_library_tab
 ## Galleries (Phase 5.4.2)
 
 Galleries store ordered references to existing media rows; file bytes are never copied. `/api/v1/galleries` and same-origin `/admin/galleries` provide permissioned CRUD and pagination. `gallery_items` stores per-album title, description and alt text. `gallery_usages` records future post/page references so referenced albums cannot be deleted. Display mode, columns, lightbox and featured image are album properties. SQL `0008_galleries.sql`, Laravel migration `2026_12_07_000900_create_galleries.php`, and schema contract version 8 are aligned.
+
+## Tiptap integration (Phase 5.4.3)
+
+The local Tiptap bundle uses `data-media-id` on images and an atomic `cmsGallery` node with `data-gallery-id` and `data-gallery-display`. The editor opens the permissioned media picker, supports direct image upload through `/admin/media/upload`, inserts existing galleries, and can create a gallery from selected image assets without copying file bytes. Featured media and Open Graph image fields use the same picker and remain URL-compatible with the existing content API.
+
+Content saves synchronize `media_usages` and `gallery_usages` for the current body, `published_body`, and each `revision:{version}` snapshot. This protects referenced assets and galleries from deletion while keeping revision restore safe. Public rendering resolves gallery nodes server-side, includes only published public image assets, and omits private or invalid items. Grid/slider layout, columns, captions and optional local lightbox behavior are preserved in the generated HTML.
+
+The editor and public renderer use only bundled/local JavaScript, CSS and SVG markup. No CDN or remote runtime dependency is introduced. Gallery insertion and public rendering are in scope for 5.4.3; broader hosting/performance acceptance remains in 5.4.4.

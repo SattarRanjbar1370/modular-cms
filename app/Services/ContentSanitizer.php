@@ -7,10 +7,10 @@ use DOMDocument;
 class ContentSanitizer
 {
     /** @var list<string> */
-    private const ALLOWED_TAGS = ['p', 'br', 'strong', 'em', 'u', 's', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'code', 'a', 'img', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'hr', 'span'];
+    private const ALLOWED_TAGS = ['p', 'br', 'strong', 'em', 'u', 's', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'code', 'a', 'img', 'figure', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'hr', 'span'];
 
     /** @return list<string> */
-    private const ALLOWED_ATTRIBUTES = ['href', 'src', 'alt', 'title', 'target', 'rel', 'colspan', 'rowspan', 'dir', 'style'];
+    private const ALLOWED_ATTRIBUTES = ['href', 'src', 'alt', 'title', 'target', 'rel', 'colspan', 'rowspan', 'dir', 'style', 'data-gallery-id', 'data-gallery-display', 'data-media-id'];
 
     public function sanitize(string $html): string
     {
@@ -97,6 +97,16 @@ class ContentSanitizer
             foreach (iterator_to_array($child->attributes) as $attribute) {
                 $name = strtolower($attribute->name);
                 if (str_starts_with($name, 'on') || ! in_array($name, self::ALLOWED_ATTRIBUTES, true)) {
+                    $child->removeAttribute($attribute->name);
+
+                    continue;
+                }
+                if (in_array($name, ['data-gallery-id', 'data-media-id'], true) && preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i', $attribute->value) !== 1) {
+                    $child->removeAttribute($attribute->name);
+
+                    continue;
+                }
+                if ($name === 'data-gallery-display' && ! in_array($attribute->value, ['grid', 'slider'], true)) {
                     $child->removeAttribute($attribute->name);
 
                     continue;

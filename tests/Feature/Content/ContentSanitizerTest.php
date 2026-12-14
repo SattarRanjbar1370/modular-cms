@@ -90,4 +90,17 @@ class ContentSanitizerTest extends TestCase
         $this->assertStringNotContainsString('style=', $sanitized);
         $this->assertStringNotContainsString('expression', $sanitized);
     }
+
+    public function test_gallery_and_media_reference_attributes_are_preserved_only_for_valid_uuids(): void
+    {
+        $gallery = '11111111-1111-4111-8111-111111111111';
+        $media = '22222222-2222-4222-8222-222222222222';
+        $sanitized = app(ContentSanitizer::class)->sanitize('<figure data-gallery-id="'.$gallery.'" data-gallery-display="grid"><img data-media-id="'.$media.'" src="/media/'.$media.'"></figure><figure data-gallery-id="bad" data-gallery-display="evil"></figure>');
+
+        $this->assertStringContainsString('data-gallery-id="'.$gallery.'"', $sanitized);
+        $this->assertStringContainsString('data-gallery-display="grid"', $sanitized);
+        $this->assertStringContainsString('data-media-id="'.$media.'"', $sanitized);
+        $this->assertStringNotContainsString('data-gallery-id="bad"', $sanitized);
+        $this->assertStringNotContainsString('data-gallery-display="evil"', $sanitized);
+    }
 }

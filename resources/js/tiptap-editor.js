@@ -5,6 +5,31 @@ import TextAlign from '@tiptap/extension-text-align';
 import Image from '@tiptap/extension-image';
 import { TableKit } from '@tiptap/extension-table';
 import Placeholder from '@tiptap/extension-placeholder';
+import { Node } from '@tiptap/core';
+
+const Gallery = Node.create({
+    name: 'cmsGallery',
+    group: 'block',
+    atom: true,
+    selectable: true,
+    addAttributes() {
+        return {
+            galleryId: { default: null, parseHTML: element => element.getAttribute('data-gallery-id'), renderHTML: attrs => attrs.galleryId ? { 'data-gallery-id': attrs.galleryId } : {} },
+            displayMode: { default: 'grid', parseHTML: element => element.getAttribute('data-gallery-display') === 'slider' ? 'slider' : 'grid', renderHTML: attrs => ({ 'data-gallery-display': attrs.displayMode === 'slider' ? 'slider' : 'grid' }) },
+        };
+    },
+    parseHTML() { return [{ tag: 'figure[data-gallery-id]' }]; },
+    renderHTML({ HTMLAttributes }) { return ['figure', { ...HTMLAttributes, class: 'cms-gallery-placeholder', contenteditable: 'false' }, 'گالری تصاویر']; },
+    addCommands() {
+        return { insertCmsGallery: attributes => ({ commands }) => commands.insertContent({ type: this.name, attrs: attributes }) };
+    },
+});
+
+const MediaImage = Image.extend({
+    addAttributes() {
+        return { ...this.parent?.(), mediaId: { default: null, parseHTML: element => element.getAttribute('data-media-id'), renderHTML: attrs => attrs.mediaId ? { 'data-media-id': attrs.mediaId } : {} } };
+    },
+});
 
 const Direction = Extension.create({
     name: 'contentDirection',
@@ -31,7 +56,8 @@ window.ModularCMSTiptap = {
                 StarterKit.configure({ link: { openOnClick: false, enableClickSelection: false } }),
                 TextStyleKit.configure({ backgroundColor: false, fontFamily: false, fontSize: false, lineHeight: false }),
                 TextAlign.configure({ types: ['heading', 'paragraph'] }),
-                Image.configure({ inline: false, allowBase64: false }),
+                MediaImage.configure({ inline: false, allowBase64: false }),
+                Gallery,
                 TableKit.configure({ table: { resizable: true } }),
                 Placeholder.configure({ placeholder: 'نوشتن محتوای فارسی را آغاز کنید…' }),
                 Direction,

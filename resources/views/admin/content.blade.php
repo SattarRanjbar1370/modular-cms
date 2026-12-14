@@ -62,6 +62,8 @@
                             </span>
                             <span class="toolbar-button-group" aria-label="درج سریع">
                                 <button type="button" data-editor-command="link" aria-label="افزودن پیوند" title="افزودن پیوند"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m10 13.5 3.5-3.5m-5.8 5.8-1.4 1.4a4 4 0 0 1-5.7-5.7l4-4a4 4 0 0 1 5.7 0m3.4 1.2 1.4-1.4a4 4 0 0 1 5.7 5.7l-4 4a4 4 0 0 1-5.7 0"/></svg></button>
+                                <button type="button" data-editor-command="image" aria-label="انتخاب یا بارگذاری تصویر" title="انتخاب یا بارگذاری تصویر"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m4 17 5-5 3 3 3-4 5 6"/></svg></button>
+                                <button type="button" data-editor-command="gallery" aria-label="درج گالری تصاویر" title="درج گالری تصاویر"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg></button>
                                 <button type="button" data-editor-command="bullet-list" aria-label="فهرست نشانه‌دار" title="فهرست نشانه‌دار"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1.25"/><circle cx="4" cy="12" r="1.25"/><circle cx="4" cy="18" r="1.25"/></svg></button>
                             </span>
                             <span class="toolbar-button-group" aria-label="چیدمان پاراگراف">
@@ -115,6 +117,7 @@
                     <label data-post-only>دسته‌بندی‌ها<select name="category_ids" multiple size="5"></select></label>
                     <label data-post-only>برچسب‌ها<select name="tag_ids" multiple size="5"></select></label>
                     <label data-page-only>صفحه والد<select name="parent_id"><option value="">بدون والد</option></select></label>
+                    <label class="content-wide" data-content-field>تصویر شاخص<input name="featured_media_reference" type="text" maxlength="2048" dir="ltr" placeholder="انتخاب از کتابخانه رسانه"><button type="button" class="secondary-button editor-media-pick" data-editor-pick-media="featured">انتخاب تصویر</button></label>
                     <label class="content-wide" data-content-field>خلاصه تغییر<input name="change_summary" maxlength="1000"></label>
                     <label data-taxonomy-only hidden>عنوان<input name="name" maxlength="150"></label>
                     <label class="content-wide" data-taxonomy-only hidden>توضیحات<textarea name="description" rows="3"></textarea></label>
@@ -130,7 +133,7 @@
                     <label data-seo-field>نمایش در موتور جست‌وجو<select name="meta_robots"><option value="">استفاده از پیش‌فرض سایت</option><option value="index,follow">Index و Follow</option><option value="index,nofollow">Index و NoFollow</option><option value="noindex,follow">NoIndex و Follow</option><option value="noindex,nofollow">NoIndex و NoFollow</option></select></label>
                     <label data-seo-field>عنوان Open Graph<input name="og_title" maxlength="255" autocomplete="off"></label>
                     <label data-seo-field>توضیحات Open Graph<textarea name="og_description" maxlength="320" rows="3"></textarea></label>
-                    <label class="content-wide" data-seo-field>نشانی تصویر اشتراک‌گذاری<input name="og_image_url" type="url" maxlength="2048" dir="ltr" placeholder="https://…"><small>انتخاب تصویر از رسانه در مرحله ۵.۴ اضافه می‌شود.</small></label>
+                    <label class="content-wide" data-seo-field>نشانی تصویر اشتراک‌گذاری<input name="og_image_url" type="url" maxlength="2048" dir="ltr" placeholder="https://…"><button type="button" class="secondary-button editor-media-pick" data-editor-pick-media="og">انتخاب از کتابخانه رسانه</button></label>
                     <section class="seo-search-preview content-wide" aria-live="polite" aria-label="پیش‌نمایش تقریبی نتیجه جست‌وجو">
                         <span>پیش‌نمایش تقریبی نتیجه جست‌وجو</span>
                         <strong data-seo-preview-title>عنوان محتوا</strong>
@@ -146,6 +149,15 @@
     </section>
     <dialog class="content-dialog" data-content-history>
         <div class="content-history"><div class="panel-heading"><div><span class="eyebrow">تاریخچه</span><h2>نسخه‌های محتوا</h2></div><button class="icon-button" type="button" data-history-close aria-label="بستن">×</button></div><div data-history-body></div></div>
+    </dialog>
+    <dialog class="content-dialog" data-editor-assets-dialog>
+        <div class="content-history">
+            <div class="panel-heading"><div><span class="eyebrow">کتابخانه رسانه</span><h2 data-asset-dialog-title>انتخاب تصویر</h2></div><button class="icon-button" type="button" data-asset-dialog-close aria-label="بستن">×</button></div>
+            <label class="editor-upload-control">بارگذاری تصویر از دستگاه<input type="file" accept="image/jpeg,image/png,image/gif,image/webp" data-editor-image-upload></label>
+            <div class="editor-asset-picker" data-editor-asset-picker aria-live="polite"></div>
+            <label data-editor-gallery-mode hidden>نحوه نمایش<select data-editor-gallery-display><option value="grid">شبکه‌ای</option><option value="slider">اسلایدی</option></select></label>
+            <button type="button" class="primary-button" data-editor-gallery-create hidden>ساخت گالری از تصاویر انتخاب‌شده</button>
+        </div>
     </dialog>
     <dialog class="content-dialog" data-content-preview-dialog>
         <div class="content-history"><div class="panel-heading"><h2>پیش‌نمایش متن</h2><button class="icon-button" type="button" data-preview-close aria-label="بستن">×</button></div><article class="content-preview-text" data-preview-text></article></div>

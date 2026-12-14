@@ -566,6 +566,17 @@
         var taxonomyOptions = { categories: [], tags: [] };
         var pageOptionsLoaded = false;
         var pageOptions = [];
+        var assetDialog = panel.querySelector('[data-editor-assets-dialog]');
+        var assetPicker = panel.querySelector('[data-editor-asset-picker]');
+        var assetUpload = panel.querySelector('[data-editor-image-upload]');
+        var galleryModeField = panel.querySelector('[data-editor-gallery-mode]');
+        var galleryDisplay = panel.querySelector('[data-editor-gallery-display]');
+        var galleryCreate = panel.querySelector('[data-editor-gallery-create]');
+        var assetDialogMode = 'image';
+        var selectedAssets = [];
+        var selectedGallery = null;
+        var availableAssets = [];
+        var assetSequence = 0;
         var can = function (permission) { return permissionList.indexOf(permission) !== -1; };
         var isTaxonomy = function () { return kind === 'categories' || kind === 'tags'; };
         var escape = function (value) { return String(value == null ? '' : value).replace(/[&<>"']/g, function (char) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[char]; }); };
@@ -1037,6 +1048,68 @@
                 }).join('') || '<p>تاریخچه‌ای ثبت نشده است.</p>';
             } catch (error) { list.textContent = error.message || 'دریافت تاریخچه ممکن نشد.'; }
         }
+        function assetUrl(asset) {
+            return asset.url || ('/admin/media/' + encodeURIComponent(asset.id) + '/file/optimized');
+        }
+        function renderAssetPicker(media, galleries) {
+            availableAssets = media || [];
+            var publicOnly = assetDialogMode === 'featured' || assetDialogMode === 'og';
+            var visible = (media || []).filter(function (item) { return !publicOnly || item.visibility === 'public'; });
+            var mediaHtml = visible.map(function (item) {
+                var checked = selectedAssets.some(function (asset) { return asset.id === item.id; });
+                return '<label class="editor-asset-card"><input type="' + (assetDialogMode === 'image' || publicOnly ? 'radio' : 'checkbox') + '" name="editor-asset" value="' + escape(item.id) + '"' + (checked ? ' checked' : '') + '><img src="' + escape(item.thumbnail_url || assetUrl(item)) + '" alt=""><span>' + escape(item.title || item.original_name) + '</span></label>';
+            }).join('');
+            var galleryHtml = assetDialogMode === 'gallery' ? (galleries || []).map(function (item) {
+                return '<button type="button" class="editor-gallery-card' + (selectedGallery && selectedGallery.id === item.id ? ' is-selected' : '') + '" data-editor-gallery-id="' + escape(item.id) + '"><strong>' + escape(item.title) + '</strong><small>' + new Intl.NumberFormat('fa-IR').format((item.items || []).length) + ' تصویر · ' + escape(item.display_mode === 'slider' ? 'اسلایدی' : 'شبکه‌ای') + '</small></button>';
+            }).join('') : '';
+            assetPicker.innerHTML = (galleryHtml ? '<section class="editor-picker-section"><h3>گالری‌های موجود</h3>' + galleryHtml + '</section>' : '') + '<section class="editor-picker-section"><h3>' + (assetDialogMode === 'gallery' ? 'تصاویر گالری جدید' : 'تصاویر کتابخانه') + '</h3>' + (mediaHtml || '<p>تصویر مجاز برای نمایش پیدا نشد.</p>') + '</section>';
+            if (galleryCreate) galleryCreate.hidden = assetDialogMode !== 'gallery' || selectedAssets.length < 1 || !can('gallery.create');
+        }
+        async function openAssetDialog(mode) {
+            if (!assetDialog || !richEditor) return;
+            assetDialogMode = mode;
+            selectedAssets = [];
+            selectedGallery = null;
+            galleryModeField.hidden = mode !== 'gallery';
+            galleryCreate.hidden = true;
+            panel.querySelector('[data-asset-dialog-title]').textContent = mode === 'gallery' ? 'انتخاب یا ساخت گالری' : mode === 'featured' ? 'انتخاب تصویر شاخص' : mode === 'og' ? 'انتخاب تصویر اشتراک‌گذاری' : 'انتخاب تصویر';
+            assetPicker.innerHTML = '<div class="content-loading">در حال دریافت کتابخانه…</div>';
+            assetDialog.showModal();
+            var current = ++assetSequence;
+            try {
+                var requests = [api('/../media?type=image&per_page=100')];
+                if (mode === 'gallery') requests.push(api('/../galleries?per_page=100'));
+                var responses = await Promise.all(requests);
+                if (current !== assetSequence) return;
+                assetPicker._galleries = responses[1] ? responses[1].data || [] : [];
+                renderAssetPicker(responses[0].data || [], assetPicker._galleries);
+            } catch (error) {
+                assetPicker.textContent = error.message || 'کتابخانه در دسترس نیست.';
+                toastError(error);
+            }
+        }
+        function insertSelectedImage(asset, target) {
+            if (!asset) return;
+            if (target === 'featured' || target === 'og') {
+                form.elements.namedItem(target === 'featured' ? 'featured_media_reference' : 'og_image_url').value = assetUrl(asset);
+                markEditorChanged();
+            } else {
+                richEditor.chain().focus().setImage({ src: assetUrl(asset), alt: asset.alt_text || asset.title || '', mediaId: asset.id }).run();
+            }
+            assetDialog.close();
+        }
+        async function createEditorGallery() {
+            if (!selectedAssets.length || !can('gallery.create')) return;
+            galleryCreate.disabled = true;
+            try {
+                var response = await api('/../galleries', { method: 'POST', body: { title: 'گالری محتوای جدید', description: '', display_mode: galleryDisplay.value, columns: 3, lightbox: true, featured_media_id: null, items: selectedAssets.map(function (asset) { return { media_id: asset.id, title: asset.title || '', description: asset.description || '', alt_text: asset.alt_text || '' }; }) } });
+                var gallery = response.data;
+                richEditor.chain().focus().insertCmsGallery({ galleryId: gallery.id, displayMode: gallery.display_mode || galleryDisplay.value }).run();
+                assetDialog.close();
+                toast('گالری ساخته و در متن درج شد.');
+            } catch (error) { toastError(error); }
+            finally { galleryCreate.disabled = false; }
+        }
         function runEditorCommand(command) {
             if (!richEditor) return;
             var chain = richEditor.chain().focus();
@@ -1068,9 +1141,9 @@
             else if (command === 'table-column') chain.addColumnAfter().run();
             else if (command === 'table-delete') chain.deleteTable().run();
             else if (command === 'image') {
-                var src = window.prompt('نشانی تصویر را وارد کنید:');
-                if (src && /^(https?:|\/|\.\/)/i.test(src.trim())) chain.setImage({ src: src.trim(), alt: '' }).run();
-                else if (src) toast('نشانی تصویر باید http، https یا مسیر نسبی باشد.', { type: 'error' });
+                openAssetDialog('image');
+            } else if (command === 'gallery') {
+                openAssetDialog('gallery');
             }
         }
         async function doAction(action, id) {
@@ -1136,6 +1209,19 @@
                 form.requestSubmit();
                 return;
             }
+            var mediaTarget = event.target.closest('[data-editor-pick-media]');
+            if (mediaTarget) return openAssetDialog(mediaTarget.dataset.editorPickMedia);
+            if (event.target.closest('[data-asset-dialog-close]')) { assetDialog.close(); return; }
+            var galleryCard = event.target.closest('[data-editor-gallery-id]');
+            if (galleryCard) {
+                var existingGalleryId = galleryCard.dataset.editorGalleryId;
+                var existingGallery = (assetPicker._galleries || []).find(function (item) { return item.id === existingGalleryId; });
+                if (existingGallery) {
+                    richEditor.chain().focus().insertCmsGallery({ galleryId: existingGallery.id, displayMode: existingGallery.display_mode || 'grid' }).run();
+                    assetDialog.close();
+                }
+                return;
+            }
             var editorCommand = event.target.closest('[data-editor-command]');
             if (editorCommand) {
                 runEditorCommand(editorCommand.dataset.editorCommand);
@@ -1180,6 +1266,39 @@
             runEditorCommand(this.value === 'rtl' ? 'direction-rtl' : 'direction-ltr');
         });
         panel.querySelector('[data-editor-toolbar]').addEventListener('pointerdown', function (event) { if (event.target.closest('button')) event.preventDefault(); });
+        assetPicker.addEventListener('change', function (event) {
+            if (!event.target.matches('[name="editor-asset"]')) return;
+            var asset = availableAssets.find(function (item) { return item.id === event.target.value; });
+            if (!asset) return;
+            if (assetDialogMode === 'image' || assetDialogMode === 'featured' || assetDialogMode === 'og') {
+                insertSelectedImage(asset, assetDialogMode === 'image' ? null : assetDialogMode);
+                return;
+            }
+            if (event.target.checked) {
+                if (!selectedAssets.some(function (item) { return item.id === asset.id; })) selectedAssets.push(asset);
+            } else selectedAssets = selectedAssets.filter(function (item) { return item.id !== asset.id; });
+            galleryCreate.hidden = selectedAssets.length < 1 || !can('gallery.create');
+        });
+        assetUpload.addEventListener('change', async function () {
+            var file = assetUpload.files && assetUpload.files[0];
+            if (!file) return;
+            var data = new FormData();
+            data.append('files[]', file);
+            try {
+                var response = await fetch('/admin/media/upload', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf }, body: data });
+                var payload = await response.json().catch(function () { return {}; });
+                if (!response.ok) throw new Error(payload.message || 'بارگذاری تصویر انجام نشد.');
+                var uploaded = (payload.results || []).filter(function (item) { return item.success && item.data; }).map(function (item) { return item.data; });
+                if (!uploaded.length) throw new Error('تصویر معتبر بارگذاری نشد.');
+                if (assetDialogMode === 'gallery') {
+                    uploaded.forEach(function (item) { if (!selectedAssets.some(function (asset) { return asset.id === item.id; })) selectedAssets.push(item); });
+                    renderAssetPicker(availableAssets.concat(uploaded), assetPicker._galleries || []);
+                } else insertSelectedImage(uploaded[0], assetDialogMode === 'image' ? null : assetDialogMode);
+                toast('تصویر بارگذاری شد.');
+            } catch (error) { toastError(error); }
+            finally { assetUpload.value = ''; }
+        });
+        galleryCreate.addEventListener('click', createEditorGallery);
         if (window.ModularCMSTiptap && !richEditor) {
             richEditor = window.ModularCMSTiptap.create({ element: panel.querySelector('[data-tiptap-root]'), content: '<p></p>', onUpdate: markEditorChanged });
         }

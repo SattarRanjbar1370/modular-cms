@@ -84,6 +84,7 @@ class GalleryController extends Controller
     {
         $a = $this->actor($r);
         $this->allow($a, 'gallery.create');
+        $this->allow($a, 'gallery.view', $gallery);
         $g = Gallery::with('items')->findOrFail($gallery);
         $d = $g->only(['title', 'description', 'featured_media_id', 'display_mode', 'columns', 'lightbox']);
         $d['title'] = mb_substr($g->title.' (کپی)', 0, 255);
@@ -110,6 +111,7 @@ class GalleryController extends Controller
         $media = MediaAsset::whereIn('id', $ids)->get()->keyBy('id');
         abort_if($media->count() !== $ids->count(), 422, 'تصویر انتخاب‌شده وجود ندارد.');
         foreach ($media as $m) {
+            abort_unless(str_starts_with($m->mime_type, 'image/'), 422, 'فقط فایل‌های تصویری می‌توانند در گالری قرار بگیرند.');
             abort_unless(app(MediaManager::class)->authorize($a, $m->id, 'view'), 403);
         }if (($d['featured_media_id'] ?? null)) {
             abort_unless($media->has($d['featured_media_id']), 422, 'تصویر شاخص باید از تصاویر آلبوم باشد.');

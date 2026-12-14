@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Contracts\Core\SiteConfiguration;
 use App\Enums\ContentStatus;
+use App\Models\MediaAsset;
 use App\Models\Page;
 use App\Models\Post;
 use Generator;
@@ -147,9 +148,26 @@ class SeoService
         }
         $value = trim($value);
         if (filter_var($value, FILTER_VALIDATE_URL) && in_array(strtolower((string) parse_url($value, PHP_URL_SCHEME)), ['http', 'https'], true)) {
+            $siteHost = strtolower((string) parse_url($this->siteUrl(), PHP_URL_HOST));
+            $valueHost = strtolower((string) parse_url($value, PHP_URL_HOST));
+            $path = (string) parse_url($value, PHP_URL_PATH);
+            if ($siteHost !== '' && $valueHost === $siteHost && preg_match('~\A/media/([0-9a-f-]{36})(?:/(?:optimized|thumbnail|original))?\z~i', $path, $matches) === 1) {
+                $asset = MediaAsset::query()->find($matches[1]);
+                if (! $asset || $asset->visibility !== 'public') {
+                    return null;
+                }
+            }
+
             return $value;
         }
         if (str_starts_with($value, '/') && ! str_starts_with($value, '//')) {
+            if (preg_match('~\A/media/([0-9a-f-]{36})(?:/(?:optimized|thumbnail|original))?\z~i', $value, $matches) === 1) {
+                $asset = MediaAsset::query()->find($matches[1]);
+                if (! $asset || $asset->visibility !== 'public') {
+                    return null;
+                }
+            }
+
             return $this->siteUrl().$value;
         }
 

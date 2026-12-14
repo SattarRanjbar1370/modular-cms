@@ -1,4 +1,5 @@
 ## Unreleased
+- Phase 5.4.3: connect the local media picker and upload flow to Tiptap, add the atomic gallery node and in-editor gallery creation, synchronize media/gallery references across draft, published and revision snapshots, and render public galleries with private-image filtering and local lightbox support.
 - Phase 5.4.2: add ordered image galleries, same-origin API, permission checks, metadata, layout options, preview and reference-safe deletion; schema 0.8.0 / SQL 0008.
 - Phase 5.4.1: add private media library, validated multi-upload, image derivatives, metadata and permissioned APIs.
 

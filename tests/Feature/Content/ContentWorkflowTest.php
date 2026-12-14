@@ -4,6 +4,8 @@ namespace Tests\Feature\Content;
 
 use App\Models\Agent;
 use App\Models\ContentRevision;
+use App\Models\Gallery;
+use App\Models\MediaAsset;
 use App\Models\Page;
 use App\Models\Post;
 use App\Models\Role;
@@ -14,6 +16,8 @@ use App\Services\OwnershipService;
 use Database\Seeders\IdentitySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -149,6 +153,57 @@ class ContentWorkflowTest extends TestCase
 
         $this->expectException(ValidationException::class);
         app(ContentService::class)->updatePage($owner, $child->fresh(), ['parent_id' => $child->getKey(), 'lock_version' => $restored->json('data.lock_version')]);
+    }
+
+    public function test_tiptap_media_and_gallery_references_are_tracked_and_public_gallery_filters_private_images(): void
+    {
+        [$owner] = $this->ownerToken();
+        $publicId = (string) Str::uuid();
+        $privateId = (string) Str::uuid();
+        foreach ([[$publicId, 'public'], [$privateId, 'private']] as [$id, $visibility]) {
+            MediaAsset::query()->create([
+                'id' => $id,
+                'owner_type' => $owner->getMorphClass(),
+                'owner_id' => $owner->getKey(),
+                'checksum' => hash('sha256', $id),
+                'original_name' => $id.'.jpg',
+                'mime_type' => 'image/jpeg',
+                'size' => 100,
+                'optimized_size' => 90,
+                'storage_path' => 'media/'.$id.'/optimized.jpg',
+                'original_path' => 'media/'.$id.'/original.jpg',
+                'thumbnail_path' => 'media/'.$id.'/thumbnail.jpg',
+                'visibility' => $visibility,
+            ]);
+        }
+        $gallery = Gallery::query()->create(['id' => (string) Str::uuid(), 'title' => 'گالری عمومی', 'display_mode' => 'grid', 'columns' => 2, 'lightbox' => true]);
+        $gallery->items()->create(['media_id' => $publicId, 'position' => 0, 'alt_text' => 'تصویر عمومی']);
+        $gallery->items()->create(['media_id' => $privateId, 'position' => 1, 'alt_text' => 'تصویر خصوصی']);
+        $body = '<p>متن</p><img data-media-id="'.$publicId.'" src="/media/'.$publicId.'"><figure data-gallery-id="'.$gallery->id.'" data-gallery-display="grid">گالری</figure>';
+
+        $post = app(ContentService::class)->createPost($owner, [
+            'title' => 'محتوای رسانه‌ای',
+            'slug' => 'media-content',
+            'body' => $body,
+            'featured_media_reference' => '/media/'.$privateId,
+            'og_image_url' => 'https://example.test/media/'.$publicId,
+        ]);
+        $this->assertDatabaseHas('media_usages', ['media_id' => $publicId, 'resource_type' => 'posts', 'resource_id' => (string) $post->id, 'field' => 'body']);
+        $this->assertDatabaseHas('media_usages', ['media_id' => $privateId, 'field' => 'body']);
+        $this->assertDatabaseHas('media_usages', ['media_id' => $publicId, 'field' => 'revision:1']);
+        $this->assertDatabaseHas('media_usages', ['media_id' => $privateId, 'field' => 'revision:1']);
+        $this->assertDatabaseHas('gallery_usages', ['gallery_id' => $gallery->id, 'resource_type' => 'posts', 'resource_id' => (string) $post->id, 'field' => 'body']);
+        $this->assertDatabaseHas('gallery_usages', ['gallery_id' => $gallery->id, 'field' => 'revision:1']);
+
+        $published = app(ContentService::class)->transitionPost($owner, $post, 'published', ['lock_version' => $post->lock_version]);
+        $this->assertDatabaseHas('gallery_usages', ['gallery_id' => $gallery->id, 'field' => 'published_body']);
+        $this->assertDatabaseHas('media_usages', ['media_id' => $publicId, 'field' => 'published_body']);
+        $this->get('/posts/media-content')->assertOk()
+            ->assertSee('cms-gallery-grid', false)
+            ->assertSee('/media/'.$publicId, false)
+            ->assertDontSee('/media/'.$privateId, false);
+        $this->assertNotNull($published->fresh()->published_snapshot);
+        DB::table('gallery_usages')->where('gallery_id', $gallery->id)->delete();
     }
 
     /** @return array{0: User, 1: string} */

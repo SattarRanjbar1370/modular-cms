@@ -68,5 +68,10 @@ final class GalleryManagementTest extends TestCase
         $d = $this->payload();
         $d['items'][0]['media_id'] = (string) Str::uuid();
         $this->actingAs($this->owner)->postJson('/admin/galleries', $d)->assertStatus(422);
+
+        $documentId = (string) Str::uuid();
+        MediaAsset::query()->create(['id' => $documentId, 'owner_type' => $this->owner->getMorphClass(), 'owner_id' => $this->owner->id, 'checksum' => hash('sha256', $documentId), 'original_name' => 'document.pdf', 'mime_type' => 'application/pdf', 'size' => 100, 'storage_path' => "media/$documentId/document.pdf", 'original_path' => "media/$documentId/document.pdf"]);
+        $d['items'][0]['media_id'] = $documentId;
+        $this->actingAs($this->owner)->postJson('/admin/galleries', $d)->assertStatus(422);
     }
 }
