@@ -84,8 +84,8 @@ final class UpdateApplyTest extends TestCase
 
     public function test_offline_verified_package_can_complete_an_update(): void
     {
-        $package = $this->createPackage('<?php return "after";', '0.9.0');
-        $projectRoot = $this->prepareProject('0.9.0', 9);
+        $package = $this->createPackage('<?php return "after";', '1.0.0');
+        $projectRoot = $this->prepareProject('1.0.0', 10);
         $this->pdo->exec('CREATE TABLE apply_items (id INT UNSIGNED NOT NULL AUTO_INCREMENT, name VARCHAR(100) NOT NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
         $this->pdo->exec("INSERT INTO apply_items (name) VALUES ('before')");
         [$verified, $states] = $this->acquirePackage($package, false);
@@ -101,8 +101,8 @@ final class UpdateApplyTest extends TestCase
 
     public function test_online_verified_package_can_complete_an_update(): void
     {
-        $package = $this->createPackage('<?php return "after";', '0.9.0');
-        $projectRoot = $this->prepareProject('0.9.0', 9);
+        $package = $this->createPackage('<?php return "after";', '1.0.0');
+        $projectRoot = $this->prepareProject('1.0.0', 10);
         $this->pdo->exec('CREATE TABLE apply_items (id INT UNSIGNED NOT NULL AUTO_INCREMENT, name VARCHAR(100) NOT NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
         $this->pdo->exec("INSERT INTO apply_items (name) VALUES ('before')");
         [$verified, $states] = $this->acquirePackage($package, true);
@@ -242,7 +242,7 @@ final class UpdateApplyTest extends TestCase
         return new BackupService($states, new FileOperationLock($this->root.'/backup-'.bin2hex(random_bytes(3)).'.lock'), new NullAuditLogger, new UpdateNoopDisk, $validator, new PdoDatabaseBackup, new BackupHealthChecker, new ProtectedPathPolicy, VersionCatalog::fromProjectRoot(dirname(__DIR__, 3)), EnvironmentPreflight::fromEvidence($package['verified']->manifest->sourceSchemaVersion(), true, '8.0.35'), $projectRoot, $projectRoot.'/backups-private');
     }
 
-    private function prepareProject(string $schemaVersion = '0.5.0', int $schemaSqlLevel = 5): string
+    private function prepareProject(string $schemaVersion = '1.0.0', int $schemaSqlLevel = 10): string
     {
         $projectRoot = $this->root.'/project-'.bin2hex(random_bytes(3));
         mkdir($projectRoot.'/app', 0700, true);
@@ -256,7 +256,7 @@ final class UpdateApplyTest extends TestCase
     }
 
     /** @return array{verified:VerifiedPackage,operationId:string,zip:string,keyId:string,publicKey:string} */
-    private function createPackage(string $content, string $schemaVersion = '0.5.0'): array
+    private function createPackage(string $content, string $schemaVersion = '1.0.0'): array
     {
         $keyPair = sodium_crypto_sign_keypair();
         $keyId = 'apply-'.bin2hex(random_bytes(3));
