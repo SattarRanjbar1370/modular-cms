@@ -69,6 +69,9 @@ final class SchemaContract
                 'gallery_items' => ['id', 'gallery_id', 'media_id', 'position', 'title', 'description', 'alt_text', 'created_at', 'updated_at'],
                 'gallery_usages' => ['id', 'gallery_id', 'resource_type', 'resource_id', 'field', 'created_at', 'updated_at'],
             ],
+            9 => [
+                'media_assets' => ['id'],
+            ],
         ];
     }
 
@@ -103,6 +106,9 @@ final class SchemaContract
                 continue;
             }
             $missing = array_merge($missing, self::validateTable($table, $requiredColumns, $columns, $indexes, $foreignKeys, $checks, $tableMetadata));
+        }
+        if ($version === 9 && ! self::hasIndex($indexes['media_assets'] ?? [], ['checksum'], false, false)) {
+            $missing[] = 'media_assets.index.checksum';
         }
 
         return array_values(array_unique($missing));

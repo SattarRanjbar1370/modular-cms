@@ -171,6 +171,9 @@ final class SqlRunner
             return $this->tableExists($pdo, 'content_slug_redirects')
                 && $this->preflight->missingForVersion($pdo, 6) === [];
         }
+        if ($version === 9 && preg_match('/\AALTER\s+TABLE\s+`?media_assets`?\s+ADD\s+(?:INDEX|KEY)\s+`?media_checksum_index`?/i', $statement) === 1) {
+            return $this->preflight->missingForVersion($pdo, 9) === [];
+        }
         if (! in_array($version, [4, 5, 6], true)) {
             return false;
         }

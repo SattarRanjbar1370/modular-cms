@@ -58,3 +58,5 @@ Migration `2026_12_06_000800_create_media_library_tables.php` و SQL مستقل 
 ## فاز ۵.۴.۲ — گالری
 
 SQL `0008_galleries.sql` و Migration `2026_12_07_000900_create_galleries.php` جداول `galleries`، `gallery_items` و `gallery_usages` را افزایشی ایجاد می‌کنند. تصاویر فقط با UUID رسانه ارجاع می‌شوند و فایل کپی نمی‌شود. محدودیت‌های Unique و Foreign Key در Migration، SQL Runner و SchemaContract سطح ۸ برابرند. نسخه schema برابر `0.8.0` و سطح SQL برابر ۸ است.
+
+SQL `0009_media_checksum_index.sql` و Migration `2026_12_14_000900_add_media_checksum_index.php` یک Index مستقل روی `media_assets.checksum` اضافه می‌کنند تا تشخیص فایل تکراری در کل کتابخانه بدون پیمایش کند index مالک انجام شود. این تغییر افزایشی است و داده یا محدودیت یکتای مالک را حذف نمی‌کند. نسخه schema برابر `0.9.0` و سطح SQL برابر ۹ است.

@@ -96,6 +96,20 @@ final class InstallerDatabaseTest extends TestCase
         $this->assertCount(count($this->catalog->versions()), $rerun->versions);
     }
 
+    public function test_interrupted_checksum_index_sql_recovers_when_its_index_was_already_created(): void
+    {
+        $this->runner()->run($this->pdo, $this->config);
+        $this->history->markRecoveryRequired($this->pdo, 9, 'INTERRUPTED_RUN', 0.0);
+
+        $result = $this->runner()->run($this->pdo, $this->config);
+        $index = $this->pdo->query("SHOW INDEX FROM media_assets WHERE Key_name = 'media_checksum_index'")->fetch();
+        $history = $this->history->rows($this->pdo);
+
+        $this->assertSame('applied', $result->status);
+        $this->assertIsArray($index);
+        $this->assertSame('applied', $history[9]['status']);
+    }
+
     public function test_updater_environment_preflight_uses_real_schema_and_sql_history(): void
     {
         $this->runner()->run($this->pdo, $this->config);

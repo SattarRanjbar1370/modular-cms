@@ -27,3 +27,5 @@ Runner ابتدا Diagnostics، marker نصب، قفل‌ها، کاتالوگ،
 اجرای دوباره نسخه‌های موفق، داده‌ای را حذف نمی‌کند و به‌صورت `already_applied` گزارش می‌شود. اجرای Runner به‌تنهایی marker نصب واقعی را فعال نمی‌کند.
 
 قبل از هر نسخه، قرارداد schema مستقل، شامل نوع و nullable ستون‌ها، default، کلیدها، Indexهای ضروری، Foreign Key و Check Constraintهای لازم تطبیق داده می‌شود. جدول هم‌نام ناقص یا مغایر هرگز با `CREATE TABLE IF NOT EXISTS` معتبر تلقی نمی‌شود.
+
+SQL نسخه 0009 ایندکس checksum رسانه را اضافه می‌کند. در recovery، اگر عملیات DDL ایندکس را ساخته باشد ولی تاریخچه هنوز `applied` نشده باشد، Runner با قرارداد `SchemaContract` وجود ایندکس لازم را preflight می‌کند، دستور DDL تکراری را رد می‌کند و فقط پس از موفقیت postcondition تاریخچه را `applied` می‌سازد.

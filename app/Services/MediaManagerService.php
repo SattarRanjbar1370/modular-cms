@@ -9,6 +9,7 @@ use App\Models\Page;
 use App\Models\Post;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -69,6 +70,12 @@ class MediaManagerService implements MediaManager
             ->get(['resource_type', 'resource_id', 'field'])
             ->map(fn (object $row): array => ['type' => $row->resource_type, 'id' => $row->resource_id, 'field' => $row->field])
             ->all();
+        foreach (DB::table('gallery_items')->where('media_id', $mediaId)->get(['gallery_id']) as $row) {
+            $usages[] = ['type' => 'galleries', 'id' => $row->gallery_id, 'field' => 'items'];
+        }
+        foreach (DB::table('galleries')->where('featured_media_id', $mediaId)->get(['id']) as $row) {
+            $usages[] = ['type' => 'galleries', 'id' => $row->id, 'field' => 'featured_media_id'];
+        }
 
         foreach ([Post::class => 'posts', Page::class => 'pages'] as $model => $type) {
             $query = $model::query()->where(function ($query) use ($asset, $mediaId): void {
@@ -114,13 +121,23 @@ class MediaManagerService implements MediaManager
             if (! is_array($image) || ($image['mime'] ?? null) !== $mime || ((int) $image[0] * (int) $image[1]) > 40000000) {
                 throw new MediaValidationException('The image data is invalid or exceeds the supported dimensions.');
             }
+            $this->assertImageFitsMemory((int) $image[0], (int) $image[1], (int) $file->getSize());
         }
 
         $checksum = hash_file('sha256', $file->getRealPath());
         $ownerType = $actor->getMorphClass();
-        $existing = MediaAsset::query()->where('owner_type', $ownerType)->where('owner_id', $actor->getKey())->where('checksum', $checksum)->first();
-        if ($existing) {
-            return [...$this->present($existing), 'duplicate' => true];
+        $inaccessibleOwnDuplicate = false;
+        foreach (MediaAsset::query()->where('checksum', $checksum)->orderBy('id')->cursor() as $existing) {
+            // A matching checksum is not evidence that the caller may discover or reuse a foreign asset.
+            if ($this->authorize($actor, $existing->id, 'view')) {
+                return [...$this->present($existing), 'duplicate' => true];
+            }
+            if ($existing->owner_type === $ownerType && (string) $existing->owner_id === (string) $actor->getKey()) {
+                $inaccessibleOwnDuplicate = true;
+            }
+        }
+        if ($inaccessibleOwnDuplicate) {
+            throw new AuthorizationException;
         }
         $this->assertQuota((int) $file->getSize());
 
@@ -132,22 +149,13 @@ class MediaManagerService implements MediaManager
         $thumbnailPath = $isImage ? $base.'/thumbnail.jpg' : null;
         $disk = Storage::disk('local');
         $disk->makeDirectory($base);
-        if (! $disk->put($originalPath, file_get_contents($file->getRealPath()))) {
-            throw new RuntimeException('The media file could not be stored.');
-        }
-
         try {
+            $this->putStream($disk, $originalPath, $file->getRealPath());
             $optimizedSize = null;
             if ($isImage && in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
-                $optimized = $this->encodeImage($file->getRealPath(), $mime);
-                if (! $disk->put($storagePath, $optimized)) {
-                    throw new RuntimeException('The optimized media file could not be stored.');
-                }
-                $optimizedSize = strlen($optimized);
+                $optimizedSize = $this->encodeImage($file->getRealPath(), $mime, $storagePath);
             } else {
-                if (! $disk->put($storagePath, file_get_contents($file->getRealPath()))) {
-                    throw new RuntimeException('The media file could not be stored.');
-                }
+                $this->putStream($disk, $storagePath, $file->getRealPath());
                 if (! $isImage) {
                     $thumbnailPath = null;
                 }
@@ -156,7 +164,7 @@ class MediaManagerService implements MediaManager
                 $this->createThumbnail($file->getRealPath(), $thumbnailPath);
             }
             $storedBytes = $disk->size($originalPath) + $disk->size($storagePath) + ($thumbnailPath ? $disk->size($thumbnailPath) : 0);
-            $this->assertQuota(0);
+            $this->assertQuota($storedBytes);
 
             try {
                 $asset = MediaAsset::query()->create([
@@ -177,11 +185,12 @@ class MediaManagerService implements MediaManager
                 ]);
             } catch (QueryException $exception) {
                 $disk->deleteDirectory($base);
-                $duplicate = MediaAsset::query()->where('owner_type', $ownerType)->where('owner_id', $actor->getKey())->where('checksum', $checksum)->first();
-                if ($duplicate) {
-                    return [...$this->present($duplicate), 'duplicate' => true];
+                foreach (MediaAsset::query()->where('checksum', $checksum)->orderBy('id')->cursor() as $duplicate) {
+                    if ($this->authorize($actor, $duplicate->id, 'view')) {
+                        return [...$this->present($duplicate), 'duplicate' => true];
+                    }
                 }
-                throw $exception;
+                throw new MediaValidationException('The media could not be added to this library.', 0, $exception);
             }
         } catch (Throwable $exception) {
             $disk->deleteDirectory($base);
@@ -216,24 +225,34 @@ class MediaManagerService implements MediaManager
 
     public function delete(string $mediaId, User|Agent $actor): void
     {
-        if (! $this->canDelete($actor, $mediaId)) {
-            throw new MediaConflictException('Media in use or permission denied.');
-        }
-        $asset = MediaAsset::query()->findOrFail($mediaId);
-        Storage::disk('local')->deleteDirectory('media/'.$asset->id);
-        $asset->delete();
+        $directory = DB::transaction(function () use ($mediaId, $actor): string {
+            $asset = MediaAsset::query()->whereKey($mediaId)->lockForUpdate()->firstOrFail();
+            if (! $this->authorize($actor, $mediaId, 'delete') || $this->usages($mediaId) !== []) {
+                throw new MediaConflictException('Media in use or permission denied.');
+            }
+            $asset->delete();
+
+            return 'media/'.$asset->id;
+        });
+
+        // Remove bytes only after the reference-checked row deletion commits; a cleanup failure leaves an orphan, not broken content.
+        Storage::disk('local')->deleteDirectory($directory);
     }
 
     public function storageUsageBytes(?array $mediaIds = null): int
     {
-        if ($mediaIds === null) {
-            $paths = Storage::disk('local')->allFiles('media');
-        } else {
-            $paths = MediaAsset::query()->whereIn('id', $mediaIds)->get(['storage_path', 'original_path', 'thumbnail_path'])
-                ->flatMap(fn (MediaAsset $asset) => array_filter([$asset->storage_path, $asset->original_path, $asset->thumbnail_path]))->all();
+        $query = DB::table('media_assets')->when($mediaIds !== null, fn ($builder) => $builder->whereIn('id', $mediaIds));
+        $totals = (clone $query)->selectRaw('COALESCE(SUM(size), 0) as source_bytes, COALESCE(SUM(COALESCE(optimized_size, size)), 0) as optimized_bytes')->first();
+        $baseBytes = (int) $totals->source_bytes + (int) $totals->optimized_bytes;
+        $disk = Storage::disk('local');
+        $thumbnailBytes = 0;
+        foreach ((clone $query)->whereNotNull('thumbnail_path')->cursor(['thumbnail_path']) as $asset) {
+            if ($disk->exists($asset->thumbnail_path)) {
+                $thumbnailBytes += (int) $disk->size($asset->thumbnail_path);
+            }
         }
 
-        return array_sum(array_map(static fn (string $path): int => (int) (filesize(Storage::disk('local')->path($path)) ?: 0), $paths));
+        return $baseBytes + $thumbnailBytes;
     }
 
     public function maxUploadBytes(): int
@@ -278,29 +297,34 @@ class MediaManagerService implements MediaManager
         return mb_substr($name !== '' ? $name : 'file', 0, 255);
     }
 
-    private function encodeImage(string $path, string $mime): string
+    private function encodeImage(string $path, string $mime, string $target): int
     {
-        $image = @imagecreatefromstring((string) file_get_contents($path));
+        $image = $this->decodeImage($path, $mime);
         if (! $image) {
             throw new MediaValidationException('The image could not be decoded safely.');
         }
-        if ($mime === 'image/webp' && ! function_exists('imagewebp')) {
+        $temporary = tempnam(sys_get_temp_dir(), 'cms-media-');
+        if ($temporary === false) {
             imagedestroy($image);
-            throw new MediaValidationException('WebP processing is unavailable on this host.');
-        }
-        ob_start();
-        match ($mime) {
-            'image/jpeg' => imagejpeg($image, null, 85),
-            'image/png' => imagepng($image, null, 7),
-            'image/webp' => imagewebp($image, null, 82),
-        };
-        $output = ob_get_clean();
-        imagedestroy($image);
-        if (! is_string($output) || $output === '') {
             throw new RuntimeException('The optimized image could not be generated.');
         }
 
-        return $output;
+        try {
+            $written = match ($mime) {
+                'image/jpeg' => imagejpeg($image, $temporary, 85),
+                'image/png' => imagepng($image, $temporary, 7),
+                'image/webp' => function_exists('imagewebp') ? imagewebp($image, $temporary, 82) : false,
+            };
+            if (! $written) {
+                throw new MediaValidationException('The optimized image could not be generated on this host.');
+            }
+            $this->putStream(Storage::disk('local'), $target, $temporary);
+
+            return (int) filesize($temporary);
+        } finally {
+            imagedestroy($image);
+            @unlink($temporary);
+        }
     }
 
     private function createThumbnail(string $path, ?string $target): void
@@ -308,7 +332,8 @@ class MediaManagerService implements MediaManager
         if ($target === null) {
             return;
         }
-        $source = @imagecreatefromstring((string) file_get_contents($path));
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($path) ?: '';
+        $source = $this->decodeImage($path, $mime);
         if (! $source) {
             throw new MediaValidationException('The image could not be decoded safely.');
         }
@@ -319,13 +344,78 @@ class MediaManagerService implements MediaManager
         $background = imagecolorallocate($thumb, 255, 255, 255);
         imagefill($thumb, 0, 0, $background);
         imagecopyresampled($thumb, $source, 0, 0, 0, 0, imagesx($thumb), imagesy($thumb), $width, $height);
-        ob_start();
-        imagejpeg($thumb, null, 82);
-        $output = ob_get_clean();
-        imagedestroy($source);
-        imagedestroy($thumb);
-        if (! is_string($output) || ! Storage::disk('local')->put($target, $output)) {
+        $temporary = tempnam(sys_get_temp_dir(), 'cms-thumb-');
+        if ($temporary === false) {
+            imagedestroy($source);
+            imagedestroy($thumb);
             throw new RuntimeException('The media thumbnail could not be stored.');
         }
+        try {
+            if (! imagejpeg($thumb, $temporary, 82)) {
+                throw new RuntimeException('The media thumbnail could not be generated.');
+            }
+            $this->putStream(Storage::disk('local'), $target, $temporary);
+        } finally {
+            imagedestroy($source);
+            imagedestroy($thumb);
+            @unlink($temporary);
+        }
+    }
+
+    private function decodeImage(string $path, string $mime): \GdImage|false
+    {
+        return match ($mime) {
+            'image/jpeg' => @imagecreatefromjpeg($path),
+            'image/png' => @imagecreatefrompng($path),
+            'image/gif' => @imagecreatefromgif($path),
+            'image/webp' => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($path) : false,
+            default => false,
+        };
+    }
+
+    private function putStream(Filesystem $disk, string $target, string $sourcePath): void
+    {
+        $stream = @fopen($sourcePath, 'rb');
+        if ($stream === false) {
+            throw new RuntimeException('The media file could not be read.');
+        }
+        try {
+            if (! $disk->put($target, $stream)) {
+                throw new RuntimeException('The media file could not be stored.');
+            }
+        } finally {
+            fclose($stream);
+        }
+    }
+
+    private function assertImageFitsMemory(int $width, int $height, int $sourceBytes): void
+    {
+        $limit = $this->memoryLimitBytes();
+        if ($limit === null) {
+            return;
+        }
+        $estimated = ($width * $height * 8) + ($sourceBytes * 2) + (16 * 1024 * 1024);
+        if (memory_get_usage(true) + $estimated > $limit) {
+            throw new MediaValidationException('The image exceeds the available memory budget for safe processing.');
+        }
+    }
+
+    private function memoryLimitBytes(): ?int
+    {
+        $value = trim((string) ini_get('memory_limit'));
+        if ($value === '' || $value === '-1') {
+            return null;
+        }
+        if (preg_match('/\A(\d+)\s*([KMG]?)\z/i', $value, $matches) !== 1) {
+            return null;
+        }
+        $factor = match (strtoupper($matches[2])) {
+            'G' => 1024 ** 3,
+            'M' => 1024 ** 2,
+            'K' => 1024,
+            default => 1,
+        };
+
+        return (int) $matches[1] * $factor;
     }
 }
