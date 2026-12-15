@@ -72,6 +72,13 @@ final class SchemaContract
             9 => [
                 'media_assets' => ['id'],
             ],
+            10 => [
+                'comments' => ['id', 'content_type', 'content_id', 'parent_id', 'author_type', 'author_id', 'guest_name', 'guest_email', 'body', 'status', 'report_count', 'moderated_at', 'moderated_by_type', 'moderated_by_id', 'created_at', 'updated_at', 'deleted_at'],
+                'comment_reports' => ['id', 'comment_id', 'reporter_type', 'reporter_id', 'reason', 'source_hash', 'created_at', 'updated_at'],
+                'messages' => ['id', 'sender_name', 'sender_email', 'subject', 'body', 'status', 'assigned_type', 'assigned_id', 'source_ip_hash', 'replied_at', 'archived_at', 'created_at', 'updated_at'],
+                'message_replies' => ['id', 'message_id', 'author_type', 'author_id', 'body', 'delivery_status', 'sent_at', 'created_at', 'updated_at'],
+                'message_events' => ['id', 'message_id', 'actor_type', 'actor_id', 'action', 'metadata', 'created_at'],
+            ],
         ];
     }
 
@@ -333,6 +340,11 @@ final class SchemaContract
             'post_tag' => self::table(['post_id' => self::c('bigint unsigned'), 'tag_id' => self::c('bigint unsigned')], [], [['post_tag_post_foreign', ['post_id'], 'posts', ['id'], 'CASCADE'], ['post_tag_tag_foreign', ['tag_id'], 'tags', ['id'], 'CASCADE']], ['post_id', 'tag_id']),
             'content_revisions' => self::table(['id' => self::c('bigint unsigned', false, self::NO_DEFAULT, true), 'revisionable_type' => self::c('varchar(100)'), 'revisionable_id' => self::c('bigint unsigned'), 'version' => self::c('int unsigned'), 'snapshot' => self::c('json'), 'change_summary' => self::c('text', true), 'editor_type' => self::c('varchar(100)'), 'editor_id' => self::c('bigint unsigned'), 'created_at' => self::c('timestamp', false, 'CURRENT_TIMESTAMP')], [['content_revisions_version_unique', ['revisionable_type', 'revisionable_id', 'version']]]),
             'idempotency_keys' => self::table(['id' => self::c('bigint unsigned', false, self::NO_DEFAULT, true), 'key' => self::c('varchar(100)'), 'actor_type' => self::c('varchar(100)'), 'actor_id' => self::c('bigint unsigned'), 'operation' => self::c('varchar(120)'), 'request_hash' => self::c('char(64)'), 'response_body' => self::c('json'), 'status_code' => self::c('smallint unsigned', false, '200'), 'expires_at' => self::c('timestamp'), 'created_at' => self::c('timestamp', true), 'updated_at' => self::c('timestamp', true)], [['idempotency_actor_operation_unique', ['key', 'actor_type', 'actor_id', 'operation']]]),
+            'comments' => self::table(['id' => self::c('bigint unsigned', false, self::NO_DEFAULT, true), 'content_type' => self::c('varchar(30)'), 'content_id' => self::c('bigint unsigned'), 'parent_id' => self::c('bigint unsigned', true), 'author_type' => self::c('varchar(30)', true), 'author_id' => self::c('bigint unsigned', true), 'guest_name' => self::c('varchar(150)', true), 'guest_email' => self::c('varchar(255)', true), 'body' => self::c('text'), 'status' => self::c('varchar(20)', false, 'pending'), 'report_count' => self::c('int unsigned', false, '0'), 'moderated_at' => self::c('timestamp', true), 'moderated_by_type' => self::c('varchar(30)', true), 'moderated_by_id' => self::c('bigint unsigned', true), 'created_at' => self::c('timestamp', true), 'updated_at' => self::c('timestamp', true), 'deleted_at' => self::c('timestamp', true)], [], [['comments_parent_foreign', ['parent_id'], 'comments', ['id'], 'SET NULL']]),
+            'comment_reports' => self::table(['id' => self::c('bigint unsigned', false, self::NO_DEFAULT, true), 'comment_id' => self::c('bigint unsigned'), 'reporter_type' => self::c('varchar(30)', true), 'reporter_id' => self::c('bigint unsigned', true), 'reason' => self::c('varchar(500)'), 'source_hash' => self::c('char(64)', true), 'created_at' => self::c('timestamp', true), 'updated_at' => self::c('timestamp', true)], [], [['comment_reports_comment_foreign', ['comment_id'], 'comments', ['id'], 'CASCADE']]),
+            'messages' => self::table(['id' => self::c('bigint unsigned', false, self::NO_DEFAULT, true), 'sender_name' => self::c('varchar(150)'), 'sender_email' => self::c('varchar(255)'), 'subject' => self::c('varchar(255)'), 'body' => self::c('text'), 'status' => self::c('varchar(20)', false, 'unread'), 'assigned_type' => self::c('varchar(30)', true), 'assigned_id' => self::c('bigint unsigned', true), 'source_ip_hash' => self::c('char(64)', true), 'replied_at' => self::c('timestamp', true), 'archived_at' => self::c('timestamp', true), 'created_at' => self::c('timestamp', true), 'updated_at' => self::c('timestamp', true)]),
+            'message_replies' => self::table(['id' => self::c('bigint unsigned', false, self::NO_DEFAULT, true), 'message_id' => self::c('bigint unsigned'), 'author_type' => self::c('varchar(30)'), 'author_id' => self::c('bigint unsigned'), 'body' => self::c('text'), 'delivery_status' => self::c('varchar(20)', false, 'internal'), 'sent_at' => self::c('timestamp', true), 'created_at' => self::c('timestamp', true), 'updated_at' => self::c('timestamp', true)], [], [['message_replies_message_foreign', ['message_id'], 'messages', ['id'], 'CASCADE']]),
+            'message_events' => self::table(['id' => self::c('bigint unsigned', false, self::NO_DEFAULT, true), 'message_id' => self::c('bigint unsigned'), 'actor_type' => self::c('varchar(30)', true), 'actor_id' => self::c('bigint unsigned', true), 'action' => self::c('varchar(50)'), 'metadata' => self::c('json', true), 'created_at' => self::c('timestamp', false, 'CURRENT_TIMESTAMP')], [], [['message_events_message_foreign', ['message_id'], 'messages', ['id'], 'CASCADE']]),
         ];
 
         return $contracts;
@@ -367,6 +379,11 @@ final class SchemaContract
             'media_assets' => [['media_category_created_index', ['category', 'created_at']], ['media_mime_created_index', ['mime_type', 'created_at']]],
             'media_usages' => [['media_usage_resource_index', ['resource_type', 'resource_id']]],
             'galleries' => [['galleries_updated_at_index', ['updated_at']]],
+            'comments' => [['comments_content_status_index', ['content_type', 'content_id', 'status']], ['comments_author_index', ['author_type', 'author_id']], ['comments_status_created_index', ['status', 'created_at']]],
+            'comment_reports' => [['comment_reports_reporter_index', ['reporter_type', 'reporter_id']]],
+            'messages' => [['messages_status_created_index', ['status', 'created_at']], ['messages_assigned_index', ['assigned_type', 'assigned_id']]],
+            'message_replies' => [['message_replies_author_index', ['author_type', 'author_id']]],
+            'message_events' => [['message_events_actor_index', ['actor_type', 'actor_id']], ['message_events_message_created_index', ['message_id', 'created_at']]],
         ];
     }
 

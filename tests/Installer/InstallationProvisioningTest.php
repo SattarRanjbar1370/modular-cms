@@ -81,6 +81,7 @@ final class InstallationProvisioningTest extends TestCase
         $input = $this->input();
         $provisioner = $this->provisioner($tokens);
         $this->prepareDiagnostics();
+        $this->sqlRunner($this->paths)->run($this->pdo, $this->config);
 
         $result = $provisioner->complete($this->pdo, $this->config, $input);
 
@@ -163,6 +164,7 @@ final class InstallationProvisioningTest extends TestCase
         $tokens->writeHash(password_hash($token, PASSWORD_DEFAULT));
         $input = $this->input();
         $this->prepareDiagnostics();
+        $this->sqlRunner($this->paths)->run($this->pdo, $this->config);
         mkdir($this->paths->installationMarkerFile());
 
         try {
@@ -194,6 +196,7 @@ final class InstallationProvisioningTest extends TestCase
         $token = 'token-failure-'.bin2hex(random_bytes(8));
         $tokens->writeHash(password_hash($token, PASSWORD_DEFAULT));
         $this->prepareDiagnostics();
+        $this->sqlRunner($this->paths)->run($this->pdo, $this->config);
         unlink($this->paths->setupTokenFile());
         mkdir($this->paths->setupTokenFile(), 0750, true);
 
