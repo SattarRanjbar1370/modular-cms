@@ -23,6 +23,7 @@
     data-permissions="{{ $permissionJson }}"
     data-cms-name="{{ $cms['name'] }}"
     data-cms-version="{{ $cms['version'] }}"
+    data-live-feed-url="{{ url('/admin/changes') }}"
 >
     <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
         <symbol id="icon-home" viewBox="0 0 24 24"><path d="M3 10.8 12 3l9 7.8v9.7a.5.5 0 0 1-.5.5h-6v-6h-5v6h-6a.5.5 0 0 1-.5-.5z"/></symbol>
@@ -84,6 +85,7 @@
             </div>
             <div class="topbar-actions">
                 <a class="topbar-link" href="{{ url('/') }}" target="_blank" rel="noopener">نمایش سایت <span aria-hidden="true">↗</span></a>
+                <span class="live-status" data-live-status data-state="connecting"><i aria-hidden="true"></i><span>در حال اتصال</span></span>
                 <button class="icon-button" type="button" data-toast="اعلان‌ها در نسخه‌های بعدی متصل می‌شوند." aria-label="اعلان‌ها"><svg><use href="#icon-bell"/></svg></button>
                 <button class="icon-button" type="button" data-theme-toggle aria-label="تغییر تم"><svg class="theme-icon theme-icon-light"><use href="#icon-sun"/></svg><svg class="theme-icon theme-icon-dark"><use href="#icon-moon"/></svg></button>
                 <form class="logout-form" method="post" action="{{ url('/auth/logout') }}" data-logout-form>
@@ -116,10 +118,10 @@
                 </div>
 
                 <div class="stats-grid" aria-label="خلاصه وضعیت">
-                    <article class="stat-card stat-card-primary"><span class="stat-icon" aria-hidden="true"><svg><use href="#icon-file"/></svg></span><strong>۰</strong><span>مطالب</span><small>ماژول محتوا آماده اتصال</small></article>
+                    <article class="stat-card stat-card-primary"><span class="stat-icon" aria-hidden="true"><svg><use href="#icon-file"/></svg></span><strong data-dashboard-metric="posts">۰</strong><span>مطالب و صفحات</span><small>تعداد فعلی محتوای ثبت‌شده</small></article>
                     <article class="stat-card"><span class="stat-icon" aria-hidden="true"><svg><use href="#icon-clock"/></svg></span><strong>۰</strong><span>بازدید امروز</span><small>آمار در مرحله بعد فعال می‌شود</small></article>
-                    <article class="stat-card"><span class="stat-icon" aria-hidden="true"><svg><use href="#icon-users"/></svg></span><strong>۱</strong><span>حساب فعال</span><small>حساب جاری شما</small></article>
-                    <article class="stat-card"><span class="stat-icon" aria-hidden="true"><svg><use href="#icon-check"/></svg></span><strong>۱۰۰٪</strong><span>سلامت هسته</span><small>نسخه {{ $cms['version'] }}</small></article>
+                    <article class="stat-card"><span class="stat-icon" aria-hidden="true"><svg><use href="#icon-users"/></svg></span><strong data-dashboard-metric="active_users">۱</strong><span>حساب فعال</span><small>تعداد حساب‌های فعال</small></article>
+                    <article class="stat-card"><span class="stat-icon" aria-hidden="true"><svg><use href="#icon-check"/></svg></span><strong data-dashboard-metric="health">۱۰۰٪</strong><span>سلامت هسته</span><small>وضعیت فعلی سرویس‌ها</small></article>
                 </div>
 
                 <div class="dashboard-grid">

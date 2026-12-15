@@ -78,7 +78,7 @@ class AdminShellTest extends TestCase
         $this->actingAs($user)->get('/admin')->assertForbidden();
     }
 
-    public function test_navigation_assets_define_history_theme_toasts_and_no_polling(): void
+    public function test_navigation_assets_define_history_theme_toasts_and_live_polling(): void
     {
         $script = file_get_contents(public_path('admin-assets/admin.js'));
 
@@ -87,7 +87,9 @@ class AdminShellTest extends TestCase
         $this->assertStringContainsString('popstate', $script);
         $this->assertStringContainsString('modular-cms-admin-theme', $script);
         $this->assertStringContainsString('3000', $script);
-        $this->assertStringContainsString('enabled: false', $script);
+        $this->assertStringContainsString('enabled: true', $script);
+        $this->assertStringContainsString('visibilitychange', $script);
+        $this->assertStringContainsString('data-live-feed-url', file_get_contents(resource_path('views/admin/shell.blade.php')));
         $this->assertStringContainsString('data-logout-form', $script);
         $this->assertStringContainsString('history.go(historyIndex - destinationIndex)', $script);
         $this->assertStringContainsString('[data-identity-form][data-dirty="true"]', $script);

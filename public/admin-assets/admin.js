@@ -19,6 +19,7 @@
     var permissionList = [];
     var scrollPositions = {};
     var currentRoute = 'dashboard';
+    var activeRouteRefresh = null;
     var historyIndex = Number.isInteger(history.state && history.state.adminIndex) ? history.state.adminIndex : 0;
     var editorToolsBreakpoint = window.matchMedia('(max-width: 760px)');
     function syncEditorToolMenus() { document.querySelectorAll('[data-editor-toolbar] .editor-overflow-menu').forEach(function (menu) { menu.open = !editorToolsBreakpoint.matches; }); }
@@ -122,6 +123,7 @@
         }
         scrollPositions[currentRoute] = window.scrollY;
         currentRoute = route;
+        activeRouteRefresh = null;
         var definition = routes[route];
         if (shellCreateButton) shellCreateButton.hidden = route === 'users' || route === 'media';
         title.textContent = definition.title;
@@ -132,6 +134,7 @@
         });
         if (route === 'dashboard') {
             content.innerHTML = dashboardMarkup;
+            loadDashboardSummary();
         } else if (route === 'media') {
             var mediaTemplate = document.querySelector('[data-media-template]');
             content.innerHTML = mediaTemplate ? mediaTemplate.innerHTML : '<section class="panel-card">کتابخانه رسانه در دسترس نیست.</section>';
@@ -297,10 +300,31 @@
         confirm: confirmAction,
         navigate: function (route) { renderRoute(route, true); },
         permissions: permissionList.slice(),
-        polling: { enabled: false }
+        polling: { enabled: true }
     };
 
     renderRoute(routeFromUrl(), false);
+    startLivePolling();
+
+    function setActiveRouteRefresh(callback) {
+        activeRouteRefresh = callback;
+    }
+
+    function loadDashboardSummary() {
+        if (currentRoute !== 'dashboard') return;
+        fetch('/admin/dashboard', { credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (response) { if (!response.ok) throw new Error('داشبورد در دسترس نیست.'); return response.json(); })
+            .then(function (data) {
+                if (currentRoute !== 'dashboard') return;
+                ['posts', 'active_users'].forEach(function (key) {
+                    var target = content.querySelector('[data-dashboard-metric="' + key + '"]');
+                    if (target && data[key] !== null && data[key] !== undefined) target.textContent = Number(data[key]).toLocaleString('fa-IR');
+                });
+                var health = content.querySelector('[data-dashboard-metric="health"]');
+                if (health && data.health) health.textContent = data.health.status === 'ok' ? '۱۰۰٪' : 'نیازمند بررسی';
+            })
+            .catch(function () {});
+    }
 
     function initializeIdentity(panel) {
         if (!panel) return;
@@ -542,6 +566,9 @@
             var form = event.target.closest('[data-identity-form]');
             if (form) form.dataset.dirty = 'true';
         });
+        setActiveRouteRefresh(function () {
+            if (currentRoute === 'users' && !document.querySelector('[data-dirty-form][data-dirty="true"], [data-identity-form][data-dirty="true"]')) loadTab(activeTab);
+        });
         loadTab('users');
     }
 
@@ -550,10 +577,13 @@
         var rows=[], selected=[], available={}, featuredId='', editing=null, list=panel.querySelector('[data-gallery-list]'), picker=panel.querySelector('[data-gallery-picker]');
         function esc(v){var d=document.createElement('div');d.textContent=v||'';return d.innerHTML;}
             list.innerHTML = rows.length ? rows.map(function (g) { return '<article class="panel-card gallery-row"><div><strong>' + esc(g.title) + '</strong><small> · ' + g.items.length + ' تصویر</small></div><div>' + (permissionList.includes('gallery.update') ? '<button class="secondary-button" data-gedit="' + esc(g.id) + '">ویرایش</button>' : '') + (permissionList.includes('gallery.create') ? '<button class="secondary-button" data-gcopy="' + esc(g.id) + '">تکثیر</button>' : '') + (permissionList.includes('gallery.delete') ? '<button class="danger-button" data-gdelete="' + esc(g.id) + '">حذف</button>' : '') + '</div></article>'; }).join('') : '<div class="panel-card">هنوز آلبومی ساخته نشده است.</div>';
+        var req = async function (url, method, body) { var headers = { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' }; if (body) headers['Content-Type'] = 'application/json'; var response = await fetch(url, { method: method || 'GET', credentials: 'same-origin', headers: headers, body: body ? JSON.stringify(body) : undefined }); var data = await response.json().catch(function () { return {}; }); if (!response.ok) throw new Error(data.message || 'درخواست انجام نشد.'); return data; };
+        function renderGalleryList(data) { rows = data.data || []; list.innerHTML = rows.length ? rows.map(function (g) { return '<article class="panel-card gallery-row"><div><strong>' + esc(g.title) + '</strong><small> · ' + g.items.length + ' تصویر</small></div><div>' + (permissionList.includes('gallery.update') ? '<button class="secondary-button" data-gedit="' + esc(g.id) + '">ویرایش</button>' : '') + (permissionList.includes('gallery.create') ? '<button class="secondary-button" data-gcopy="' + esc(g.id) + '">تکثیر</button>' : '') + (permissionList.includes('gallery.delete') ? '<button class="danger-button" data-gdelete="' + esc(g.id) + '">حذف</button>' : '') + '</div></article>'; }).join('') : '<div class="panel-card">هنوز آلبومی ساخته نشده است.</div>'; }
+        async function load() { try { renderGalleryList(await req('/admin/galleries')); } catch (error) { list.innerHTML = '<div class="panel-card empty-state">' + esc(error.message) + '</div>'; } }
         async function edit(g){editing=g&&g.id;featuredId=g?(g.featured_media_id||''):'';selected=g?g.items.map(function(i){return {media_id:i.media_id,title:i.title||'',description:i.description||'',alt_text:i.alt_text||'',media:i.media};}):[];panel.querySelector('[data-gallery-title]').value=g?g.title:'';panel.querySelector('[data-gallery-description]').value=g?(g.description||''):'';panel.querySelector('[data-gallery-mode]').value=g?g.display_mode:'grid';panel.querySelector('[data-gallery-columns]').value=g?g.columns:3;panel.querySelector('[data-gallery-lightbox]').checked=!g||g.lightbox;panel.querySelector('[data-gallery-editor]').hidden=false;try{var m=await req('/admin/media?type=image&per_page=100');available={};(m.data||[]).forEach(function(x){available[x.id]=x;});picker.innerHTML=(m.data||[]).map(function(x){return '<label class="gallery-pick"><input type="checkbox" value="'+x.id+'" '+(selected.some(function(i){return i.media_id===x.id;})?'checked':'')+'><img src="'+esc(x.thumbnail_url||x.url)+'" alt=""><span>'+esc(x.title||x.original_name)+'</span></label>';}).join('');}catch(e){toast(e.message,{type:'error',persistent:true});}draw();}
         function draw(){var fs=panel.querySelector('[data-gallery-featured]');fs.innerHTML='<option value="">بدون تصویر شاخص</option>'+selected.map(function(i){return '<option value="'+i.media_id+'" '+(featuredId===i.media_id?'selected':'')+'>'+(esc(i.title||i.media.original_name))+'</option>';}).join('');var box=panel.querySelector('[data-gallery-selected]');box.innerHTML=selected.map(function(i,n){return '<div class="gallery-selected-item" draggable="true" data-gi="'+n+'"><img src="'+esc(i.media.thumbnail_url||i.media.url)+'" alt=""><input data-ga="title" placeholder="عنوان تصویر" value="'+esc(i.title)+'"><input data-ga="alt_text" placeholder="متن جایگزین" value="'+esc(i.alt_text)+'"><input data-ga="description" placeholder="توضیحات تصویر" value="'+esc(i.description)+'"><button data-gup="'+n+'" aria-label="جابجایی به بالا">↑</button><button data-gdown="'+n+'" aria-label="جابجایی به پایین">↓</button></div>';}).join('');panel.querySelector('[data-gallery-preview]').innerHTML='<strong>پیش‌نمایش · '+esc(panel.querySelector('[data-gallery-title]').value)+'</strong><div class="gallery-preview-grid">'+selected.map(function(i){return '<img src="'+esc(i.media.thumbnail_url||i.media.url)+'" alt="'+esc(i.alt_text)+'">';}).join('')+'</div>';}
         panel.addEventListener('click',async function(e){if(e.target.closest('[data-gallery-new]'))edit(null);if(e.target.matches('[data-gcancel]')||e.target.closest('[data-gallery-cancel]'))panel.querySelector('[data-gallery-editor]').hidden=true;var id=e.target.dataset.gedit;if(id)edit(rows.find(function(g){return g.id===id;}));id=e.target.dataset.gcopy;if(id){try{await req('/admin/galleries/'+id+'/duplicate','POST',{});toast('آلبوم تکثیر شد.');load();}catch(x){toast(x.message,{type:'error',persistent:true});}}id=e.target.dataset.gdelete;if(id&&await confirmAction('آلبوم حذف شود؟')){try{await req('/admin/galleries/'+id,'DELETE');toast('آلبوم حذف شد.');load();}catch(x){toast(x.message,{type:'error',persistent:true});}}var n=Number(e.target.dataset.gup??e.target.dataset.gdown);if(Number.isInteger(n)&&selected[n]){var to=e.target.dataset.gup!==undefined?n-1:n+1;if(to>=0&&to<selected.length){var a=selected.splice(n,1)[0];selected.splice(to,0,a);draw();}}if(e.target.matches('[data-gallery-save]')){var d={title:panel.querySelector('[data-gallery-title]').value,description:panel.querySelector('[data-gallery-description]').value,display_mode:panel.querySelector('[data-gallery-mode]').value,columns:Number(panel.querySelector('[data-gallery-columns]').value),lightbox:panel.querySelector('[data-gallery-lightbox]').checked,featured_media_id:featuredId||null,items:selected};try{await req('/admin/galleries'+(editing?'/'+editing:''),editing?'PUT':'POST',d);toast('آلبوم ذخیره شد.');panel.querySelector('[data-gallery-editor]').hidden=true;load();}catch(x){toast(x.message,{type:'error',persistent:true});}}});
-        panel.querySelector('[data-gallery-featured]').addEventListener('change',function(e){featuredId=e.target.value;draw();});panel.querySelector('[data-gallery-selected]').addEventListener('input',function(e){var item=e.target.closest('[data-gi]');if(item&&e.target.dataset.ga)selected[Number(item.dataset.gi)][e.target.dataset.ga]=e.target.value;});panel.querySelector('[data-gallery-selected]').addEventListener('dragstart',function(e){var item=e.target.closest('[data-gi]');if(item)e.dataTransfer.setData('text/plain',item.dataset.gi);});panel.querySelector('[data-gallery-selected]').addEventListener('dragover',function(e){if(e.target.closest('[data-gi]'))e.preventDefault();});panel.querySelector('[data-gallery-selected]').addEventListener('drop',function(e){var target=e.target.closest('[data-gi]');if(!target)return;e.preventDefault();var from=Number(e.dataTransfer.getData('text/plain')),to=Number(target.dataset.gi);if(Number.isInteger(from)&&Number.isInteger(to)){selected.splice(to,0,selected.splice(from,1)[0]);draw();}});picker.addEventListener('change',async function(e){var id=e.target.value;if(e.target.checked&&!selected.some(function(i){return i.media_id===id;})){var media=available[id];if(media)selected.push({media_id:id,title:'',description:'',alt_text:media.alt_text||'',media:media});}else selected=selected.filter(function(i){return i.media_id!==id;});draw();});panel.querySelector('[data-gallery-title]').addEventListener('input',function(){panel.querySelector('[data-gallery-preview] strong').textContent='پیش‌نمایش · '+panel.querySelector('[data-gallery-title]').value;});if(!permissionList.includes('gallery.create'))panel.querySelector('[data-gallery-new]').hidden=true;if(!permissionList.includes('gallery.update'))panel.dataset.readonly='true';load();
+        panel.querySelector('[data-gallery-featured]').addEventListener('change',function(e){featuredId=e.target.value;draw();});panel.querySelector('[data-gallery-selected]').addEventListener('input',function(e){var item=e.target.closest('[data-gi]');if(item&&e.target.dataset.ga)selected[Number(item.dataset.gi)][e.target.dataset.ga]=e.target.value;});panel.querySelector('[data-gallery-selected]').addEventListener('dragstart',function(e){var item=e.target.closest('[data-gi]');if(item)e.dataTransfer.setData('text/plain',item.dataset.gi);});panel.querySelector('[data-gallery-selected]').addEventListener('dragover',function(e){if(e.target.closest('[data-gi]'))e.preventDefault();});panel.querySelector('[data-gallery-selected]').addEventListener('drop',function(e){var target=e.target.closest('[data-gi]');if(!target)return;e.preventDefault();var from=Number(e.dataTransfer.getData('text/plain')),to=Number(target.dataset.gi);if(Number.isInteger(from)&&Number.isInteger(to)){selected.splice(to,0,selected.splice(from,1)[0]);draw();}});picker.addEventListener('change',async function(e){var id=e.target.value;if(e.target.checked&&!selected.some(function(i){return i.media_id===id;})){var media=available[id];if(media)selected.push({media_id:id,title:'',description:'',alt_text:media.alt_text||'',media:media});}else selected=selected.filter(function(i){return i.media_id!==id;});draw();});panel.querySelector('[data-gallery-title]').addEventListener('input',function(){panel.querySelector('[data-gallery-preview] strong').textContent='پیش‌نمایش · '+panel.querySelector('[data-gallery-title]').value;});if(!permissionList.includes('gallery.create'))panel.querySelector('[data-gallery-new]').hidden=true;if(!permissionList.includes('gallery.update'))panel.dataset.readonly='true';setActiveRouteRefresh(function () { if (currentRoute === 'galleries' && !document.querySelector('[data-dirty-form][data-dirty="true"]')) load(); });load();
     }
 
     function initializeContent(panel, initialKind) {
@@ -1325,6 +1355,9 @@
         panel.querySelector('[data-content-trash]').addEventListener('change', function () { page = 1; load(); });
         panel.querySelectorAll('[data-content-kind]').forEach(function (tab) { tab.classList.toggle('is-active', tab.dataset.contentKind === kind); });
         panel.querySelector('[data-content-bulk-action]').addEventListener('change', function () { panel.querySelector('[data-content-apply-bulk]').textContent = this.value === 'delete_permanently' ? 'حذف دائمی' : 'اجرا'; });
+        setActiveRouteRefresh(function () {
+            if (currentRoute === initialKind && !document.querySelector('[data-dirty-form][data-dirty="true"]')) load();
+        });
         load();
         if (history.state?.editorOpen && history.state.editorKind === kind) {
             window.setTimeout(function () {
@@ -1370,6 +1403,7 @@
         panel.addEventListener('click', async function (e) { var p = e.target.closest('[data-media-page]'); if (p) { page = Number(p.dataset.mediaPage); load(); return; } var del = e.target.closest('[data-media-delete]'); if (del) { if (!await confirmAction('این رسانه حذف شود؟ رسانه‌های در حال استفاده قابل حذف نیستند.')) return; try { await req('/admin/media/' + encodeURIComponent(del.dataset.mediaDelete), 'DELETE'); toast('رسانه حذف شد.'); load(); } catch (x) { toast(x.message, { type: 'error', persistent: true }); } } });
         panel.addEventListener('submit', async function (e) { var f = e.target.closest('[data-media-edit]'); if (!f) return; e.preventDefault(); var b = f.querySelector('[type="submit"]'); b.disabled = true; try { await req('/admin/media/' + encodeURIComponent(f.dataset.mediaEdit), 'PUT', Object.fromEntries(new FormData(f).entries())); toast('مشخصات رسانه ذخیره شد.'); load(); } catch (x) { toast(x.message, { type: 'error', persistent: true }); } finally { b.disabled = false; } });
         panel.querySelector('[data-media-upload]').addEventListener('click', function () { var input = panel.querySelector('[data-media-files]'), files = input.files; if (!files.length) { toast('ابتدا فایل‌هایی برای بارگذاری انتخاب کنید.'); return; } var fd = new FormData(); Array.from(files).forEach(function (f) { fd.append('files[]', f); }); fd.append('category', panel.querySelector('[data-media-upload-category]').value); var wrap = panel.querySelector('[data-media-progress]'), bar = panel.querySelector('[data-media-progress-bar]'), val = panel.querySelector('[data-media-progress-value]'), label = panel.querySelector('[data-media-progress-label]'), button = panel.querySelector('[data-media-upload]'), xhr = new XMLHttpRequest(); wrap.hidden = false; button.disabled = true; xhr.open('POST', '/admin/media/upload'); xhr.withCredentials = true; xhr.setRequestHeader('Accept', 'application/json'); xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest'); xhr.setRequestHeader('X-CSRF-TOKEN', csrf); xhr.upload.onprogress = function (ev) { if (ev.lengthComputable) { var n = Math.round(ev.loaded * 100 / ev.total); bar.value = n; val.textContent = new Intl.NumberFormat('fa-IR').format(n) + '٪'; label.textContent = 'در حال بارگذاری فایل‌ها'; } }; xhr.onload = function () { button.disabled = false; input.value = ''; var d = {}; try { d = JSON.parse(xhr.responseText); } catch (_) {} if (xhr.status >= 200 && xhr.status < 300) { var bad = (d.results || []).filter(function (x) { return !x.success; }); toast(bad.length ? bad.length + ' فایل بارگذاری نشد.' : 'بارگذاری رسانه انجام شد.', { type: bad.length ? 'error' : 'success', persistent: bad.length > 0 }); page = 1; load(); } else toast(d.message || 'بارگذاری انجام نشد.', { type: 'error', persistent: true }); setTimeout(function () { wrap.hidden = true; }, 1200); }; xhr.onerror = function () { button.disabled = false; toast('ارتباط هنگام بارگذاری قطع شد.', { type: 'error', persistent: true }); }; xhr.send(fd); });
+        setActiveRouteRefresh(function () { if (currentRoute === 'media') load(); });
         load();
     }
 
@@ -1392,6 +1426,7 @@
         panel.querySelector('[data-community-status]').addEventListener('change', function () { page = 1; load(); });
         panel.addEventListener('change', function (e) { if (e.target.matches('[data-community-all]')) panel.querySelectorAll('[data-community-item]').forEach(function (x) { x.checked = e.target.checked; }); updateSelected(); });
         panel.addEventListener('click', async function (e) { var p = e.target.closest('[data-community-page]'); if (p) { page = Number(p.dataset.communityPage); load(); return; } var decision = e.target.closest('[data-comment-decision]'); if (decision) { try { await req('/admin/comments/' + encodeURIComponent(decision.dataset.id) + '/moderate', 'POST', { decision: decision.dataset.commentDecision }); toast('وضعیت دیدگاه ذخیره شد.'); load(); } catch (x) { toast(x.message, { type: 'error', persistent: true }); } return; } var del = e.target.closest('[data-comment-delete]'); if (del && await confirmAction('این دیدگاه به زباله‌دان منتقل شود؟')) { try { await req('/admin/comments/' + encodeURIComponent(del.dataset.commentDelete), 'DELETE'); toast('دیدگاه به زباله‌دان منتقل شد.'); load(); } catch (x) { toast(x.message, { type: 'error', persistent: true }); } return; } if (e.target.closest('[data-community-apply]')) { var ids = Array.from(panel.querySelectorAll('[data-community-item]:checked')).map(function (x) { return x.value; }); try { await req('/admin/comments/bulk', 'POST', { action: panel.querySelector('[data-community-action]').value, ids: ids }); toast('عملیات گروهی انجام شد.'); load(); } catch (x) { toast(x.message, { type: 'error', persistent: true }); } } });
+        setActiveRouteRefresh(function () { if (currentRoute === 'comments') load(); });
         load();
     }
 
@@ -1406,6 +1441,7 @@
         panel.querySelector('[data-community-search]').addEventListener('input', function () { clearTimeout(timer); page = 1; timer = setTimeout(load, 250); }); panel.querySelector('[data-community-status]').addEventListener('change', function () { page = 1; load(); });
         panel.addEventListener('click', async function (e) { var p = e.target.closest('[data-community-page]'); if (p) { page = Number(p.dataset.communityPage); load(); return; } var read = e.target.closest('[data-message-read]'), archive = e.target.closest('[data-message-archive]'); if (read || archive) { try { await req('/admin/messages/' + encodeURIComponent((read || archive).dataset[read ? 'messageRead' : 'messageArchive']) + '/' + (read ? 'read' : 'archive'), 'POST', {}); toast('وضعیت پیام ذخیره شد.'); load(); } catch (x) { toast(x.message, { type: 'error', persistent: true }); } } });
         panel.addEventListener('submit', async function (e) { var form = e.target.closest('[data-message-reply]'); if (!form) return; e.preventDefault(); var button = form.querySelector('button'); button.disabled = true; try { await req('/admin/messages/' + encodeURIComponent(form.dataset.messageReply) + '/reply', 'POST', { body: form.elements.body.value }); toast('پاسخ داخلی ثبت شد.'); load(); } catch (x) { toast(x.message, { type: 'error', persistent: true }); } finally { button.disabled = false; } });
+        setActiveRouteRefresh(function () { if (currentRoute === 'messages' && !document.querySelector('[data-message-reply] textarea:focus')) load(); });
         load();
     }
 
@@ -1423,6 +1459,96 @@
         async function load() { var id = ++generation; try { if (route === 'settings') { var settings = await req('/admin/settings'), summaryData = await req('/admin/system/summary'); if (id !== generation) return; renderSummary(summaryData); renderSettings(settings); } else if (route === 'updates') { var updater = await req('/admin/system/updater'); if (id !== generation) return; renderUpdater(updater, null); } else { var system = await req('/admin/system'); if (id !== generation) return; renderSummary(system); renderModules(system); } } catch (e) { if (id === generation) { summary.textContent = e.message; list.innerHTML = '<div class="panel-card empty-state">دریافت اطلاعات انجام نشد.</div>'; toast(e.message, { type: 'error', persistent: true }); } } }
         panel.addEventListener('click', async function (e) { var check = e.target.closest('[data-updater-check]'); if (check) { check.disabled = true; try { var data = await req('/admin/system/updater/check', 'POST', { force: true, include_prerelease: false }); renderUpdater(data, data.discovery); toast(data.discovery && data.discovery.status === 'update_available' ? 'نسخه جدید پیدا شد.' : 'نسخه سازگار جدیدی پیدا نشد.'); } catch (x) { toast(x.message, { type: 'error', persistent: true }); } finally { check.disabled = false; } return; } var toggle = e.target.closest('[data-module-toggle]'); if (toggle) { toggle.disabled = true; try { await req('/admin/system/modules/' + encodeURIComponent(toggle.dataset.moduleToggle), 'PUT', { enabled: toggle.dataset.enabled !== '1' }); toast('وضعیت ماژول تغییر کرد.'); load(); } catch (x) { toast(x.message, { type: 'error', persistent: true }); toggle.disabled = false; } } });
         panel.addEventListener('submit', async function (e) { var form = e.target.closest('[data-setting-key]'); if (!form) return; e.preventDefault(); var button = form.querySelector('button'), value = form.elements.value.value; button.disabled = true; try { await req('/admin/settings/' + encodeURIComponent(form.dataset.settingKey), 'PUT', { value: value }); toast('تنظیم ذخیره شد.'); } catch (x) { toast(x.message, { type: 'error', persistent: true }); } finally { button.disabled = false; } });
-        panel.querySelector('[data-system-refresh]').addEventListener('click', load); load();
+        panel.querySelector('[data-system-refresh]').addEventListener('click', load);
+        setActiveRouteRefresh(function () { if (currentRoute === route && !document.querySelector('[data-dirty-form][data-dirty="true"]')) load(); });
+        load();
+    }
+
+    function startLivePolling() {
+        var status = shell.querySelector('[data-live-status]');
+        var feedUrl = shell.dataset.liveFeedUrl;
+        var state = { cursor: readLiveCursor(), timer: null, inFlight: false, generation: 0, backoff: 0, stopped: false, lastActivity: Date.now(), noticeAt: 0 };
+        var routeDomains = {
+            posts: ['posts', 'categories', 'tags'], pages: ['pages', 'categories'], categories: ['categories'], tags: ['tags'],
+            media: ['media', 'galleries'], galleries: ['galleries', 'media'], comments: ['comments'], messages: ['messages'],
+            users: ['users', 'agents', 'access', 'tokens', 'security'], settings: ['settings', 'system'], updates: ['updates', 'system'], system: ['system'], dashboard: ['*']
+        };
+
+        function setStatus(next, label) {
+            if (!status) return;
+            status.dataset.state = next;
+            var text = status.querySelector('span');
+            if (text) text.textContent = label;
+        }
+        function readLiveCursor() {
+            try { return Number(sessionStorage.getItem('modular-cms-live-cursor') || 0) || 0; } catch (_) { return 0; }
+        }
+        function saveLiveCursor(cursor) {
+            try { sessionStorage.setItem('modular-cms-live-cursor', String(cursor)); } catch (_) {}
+        }
+        function isHidden() { return document.visibilityState === 'hidden'; }
+        function schedule(delay) {
+            window.clearTimeout(state.timer);
+            if (state.stopped || isHidden()) return;
+            var idle = Date.now() - state.lastActivity > 60000;
+            var base = idle ? 30000 : 5000;
+            state.timer = window.setTimeout(function () { poll(false); }, delay || base * Math.pow(2, state.backoff));
+        }
+        function activity() { state.lastActivity = Date.now(); }
+        function relevant(domains) {
+            var allowed = routeDomains[currentRoute] || [];
+            return allowed.includes('*') || domains.some(function (domain) { return allowed.includes(domain); });
+        }
+        function hasUnsavedWork() {
+            if (document.querySelector('[data-dirty-form][data-dirty="true"], [data-identity-form][data-dirty="true"]')) return true;
+            var focused = document.activeElement;
+            return Boolean(focused && focused.closest && focused.closest('[data-content-editor-screen], [data-message-reply]'));
+        }
+        function applyChanges(changes) {
+            var domains = Array.from(new Set((changes || []).map(function (item) { return item.domain; })));
+            if (!domains.length || !relevant(domains)) return;
+            if (hasUnsavedWork()) {
+                if (Date.now() - state.noticeAt > 30000) {
+                    state.noticeAt = Date.now();
+                    toast('اطلاعات جدید دریافت شد؛ برای حفظ پیش‌نویس فعلی، پس از ذخیره صفحه را تازه کنید.', { type: 'info' });
+                }
+                return;
+            }
+            if (currentRoute === 'dashboard') loadDashboardSummary();
+            if (typeof activeRouteRefresh === 'function') activeRouteRefresh({ domains: domains });
+        }
+        async function poll(immediate) {
+            if (state.stopped || state.inFlight || isHidden() || navigator.onLine === false) { if (navigator.onLine === false) setStatus('offline', 'بدون اتصال'); schedule(); return; }
+            state.inFlight = true;
+            var requestGeneration = ++state.generation;
+            var url = new URL(feedUrl, window.location.href);
+            url.searchParams.set('cursor', String(state.cursor));
+            url.searchParams.set('limit', '50');
+            try {
+                var response = await fetch(url, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-Admin-Live-Poll': '1' } });
+                if (requestGeneration !== state.generation) return;
+                if (response.status === 401 || response.status === 419) { state.stopped = true; setStatus('error', 'نشست منقضی شده'); return; }
+                if (!response.ok) throw new Error('live-feed-'+response.status);
+                var payload = await response.json();
+                if (requestGeneration !== state.generation) return;
+                var nextCursor = Number(payload.cursor || state.cursor);
+                if (nextCursor >= state.cursor) { state.cursor = nextCursor; saveLiveCursor(state.cursor); }
+                state.backoff = 0;
+                setStatus('online', 'همگام');
+                applyChanges(payload.changes || []);
+            } catch (_) {
+                state.backoff = Math.min(state.backoff + 1, 4);
+                setStatus(navigator.onLine === false ? 'offline' : 'error', navigator.onLine === false ? 'بدون اتصال' : 'تلاش مجدد');
+            } finally {
+                state.inFlight = false;
+                if (!state.stopped) schedule(immediate ? 5000 : undefined);
+            }
+        }
+        ['pointerdown', 'keydown', 'scroll'].forEach(function (eventName) { document.addEventListener(eventName, activity, { passive: true }); });
+        document.addEventListener('visibilitychange', function () { if (isHidden()) { window.clearTimeout(state.timer); setStatus('paused', 'تب غیرفعال'); } else { setStatus('connecting', 'در حال اتصال'); poll(true); } });
+        window.addEventListener('online', function () { state.backoff = 0; state.stopped = false; setStatus('connecting', 'در حال اتصال'); poll(true); });
+        window.addEventListener('offline', function () { setStatus('offline', 'بدون اتصال'); window.clearTimeout(state.timer); });
+        setStatus(navigator.onLine === false ? 'offline' : 'connecting', navigator.onLine === false ? 'بدون اتصال' : 'در حال اتصال');
+        poll(true);
     }
 }());

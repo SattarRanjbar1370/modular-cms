@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Contracts\Core\AuditLogger;
 use App\Contracts\Core\HealthStatus;
 use App\Contracts\Core\ModuleRegistry;
 use App\Contracts\Core\VersionInfo;
@@ -29,6 +30,7 @@ class SystemController extends Controller
         private readonly ModuleRegistry $modules,
         private readonly VersionInfo $version,
         private readonly AuthorizationService $authorization,
+        private readonly AuditLogger $audit,
     ) {}
 
     public function overview(Request $request): JsonResponse
@@ -137,6 +139,7 @@ class SystemController extends Controller
         abort_unless($this->authorization->allows($actor, 'system.manage'), 403);
         try {
             $module = $this->modules->setEnabled($slug, $request->boolean('enabled'));
+            $this->audit->record('module.status_changed', $actor, $module, ['enabled' => $request->boolean('enabled')]);
 
             return response()->json(['module' => ['slug' => $module->slug, 'status' => $module->status]]);
         } catch (InvalidArgumentException) {

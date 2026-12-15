@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdminChangeFeedController;
 use App\Http\Controllers\CommunityController;
 use App\Http\Controllers\Content\PageController;
 use App\Http\Controllers\Content\PostController;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->middleware(['auth:api', 'throttle:api', 'operation.limit', 'maintenance.write'])->group(function (): void {
     Route::get('/identity/me', [IdentityController::class, 'me']);
+    Route::get('/admin/changes', AdminChangeFeedController::class)->middleware('permission:audit.view');
 
     Route::post('/users', [UserController::class, 'store'])->middleware('permission:users.create');
     Route::post('/users/{user}/suspend', [UserController::class, 'suspend'])->middleware('permission:users.suspend');

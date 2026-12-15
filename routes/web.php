@@ -4,6 +4,8 @@ use App\Contracts\Core\VersionInfo;
 use App\Http\Controllers\Admin\AdminContentController;
 use App\Http\Controllers\Admin\AdminShellController;
 use App\Http\Controllers\Admin\IdentityManagementController;
+use App\Http\Controllers\AdminChangeFeedController;
+use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminSettingsController;
 use App\Http\Controllers\CommunityController;
 use App\Http\Controllers\Content\PageController;
@@ -52,6 +54,11 @@ Route::get('/login', fn () => view('auth.login'))->name('login');
 Route::get('/admin', AdminShellController::class)
     ->middleware(['auth:web', 'active.user'])
     ->name('admin.shell');
+
+Route::middleware(['auth:web', 'active.user', 'throttle:api'])->group(function (): void {
+    Route::get('/admin/dashboard', AdminDashboardController::class);
+    Route::get('/admin/changes', AdminChangeFeedController::class);
+});
 
 Route::prefix('admin/content')->middleware(['auth:web', 'active.user', 'maintenance.write'])->group(function (): void {
     Route::get('/posts', [PostController::class, 'index'])->middleware('permission:posts.view');
