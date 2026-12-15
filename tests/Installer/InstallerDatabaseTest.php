@@ -99,6 +99,7 @@ final class InstallerDatabaseTest extends TestCase
     public function test_interrupted_checksum_index_sql_recovers_when_its_index_was_already_created(): void
     {
         $this->runner()->run($this->pdo, $this->config);
+        $this->pdo->exec('DELETE FROM `cms_schema_versions` WHERE `version` > 9');
         $this->history->markRecoveryRequired($this->pdo, 9, 'INTERRUPTED_RUN', 0.0);
 
         $result = $this->runner()->run($this->pdo, $this->config);
