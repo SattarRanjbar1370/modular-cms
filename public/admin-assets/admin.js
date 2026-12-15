@@ -217,20 +217,41 @@
         renderRoute(routeFromUrl(), false);
     });
 
-    var theme = localStorage.getItem('modular-cms-admin-theme') || 'dark';
+    if (shellCreateButton) shellCreateButton.addEventListener('click', function () {
+        if (currentRoute !== 'posts' && currentRoute !== 'pages') renderRoute('posts', true);
+        content.querySelector('[data-content-create]')?.click();
+    });
+
+    var tableLabelFrame = null;
+    new MutationObserver(function () {
+        if (tableLabelFrame !== null) return;
+        tableLabelFrame = requestAnimationFrame(function () {
+            tableLabelFrame = null;
+            content.querySelectorAll('.identity-table, .community-table').forEach(function (table) {
+                var labels = Array.from(table.querySelectorAll('thead th')).map(function (cell) { return cell.textContent.trim(); });
+                table.querySelectorAll('tbody tr').forEach(function (row) {
+                    Array.from(row.cells).forEach(function (cell, index) { if (labels[index]) cell.dataset.label = labels[index]; });
+                });
+            });
+        });
+    }).observe(content, { childList: true, subtree: true });
+
+    var theme = window.ModularCMSTheme.preference();
     function applyTheme(value) {
-        theme = value === 'light' ? 'light' : 'dark';
-        shell.dataset.theme = theme;
-        document.documentElement.dataset.adminTheme = theme;
-        document.documentElement.style.colorScheme = theme;
+        theme = window.ModularCMSTheme.apply(value);
     }
     applyTheme(theme);
     shell.querySelector('[data-theme-toggle]')?.addEventListener('click', function () {
-        var next = theme === 'light' ? 'dark' : 'light';
+        var next = document.documentElement.dataset.adminTheme === 'light' ? 'dark' : 'light';
         applyTheme(next);
-        localStorage.setItem('modular-cms-admin-theme', theme);
+        window.ModularCMSTheme.save(next);
         emit('theme-changed', { theme: theme });
         toast(theme === 'light' ? 'تم روشن فعال شد.' : 'تم تاریک فعال شد.');
+    });
+
+    shell.querySelector('[data-theme-select]')?.addEventListener('change', function (event) {
+        theme = window.ModularCMSTheme.save(event.target.value);
+        emit('theme-changed', { theme: theme });
     });
 
     var sidebarState = localStorage.getItem('modular-cms-admin-sidebar') === 'collapsed';

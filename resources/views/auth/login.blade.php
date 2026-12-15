@@ -7,6 +7,8 @@
     <title>ورود | Modular CMS</title>
     <link rel="stylesheet" href="{{ asset('admin-assets/admin.css') }}">
     <link rel="stylesheet" href="{{ asset('admin-assets/auth.css') }}">
+    <link rel="stylesheet" href="{{ asset('admin-assets/design-system.css') }}?v={{ filemtime(public_path('admin-assets/design-system.css')) }}">
+    <script src="{{ asset('admin-assets/theme.js') }}"></script>
     <script defer src="{{ asset('admin-assets/login.js') }}"></script>
 </head>
 <body class="auth-page">

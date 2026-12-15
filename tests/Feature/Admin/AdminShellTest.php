@@ -85,7 +85,7 @@ class AdminShellTest extends TestCase
         $this->assertIsString($script);
         $this->assertStringContainsString('history.pushState', $script);
         $this->assertStringContainsString('popstate', $script);
-        $this->assertStringContainsString('modular-cms-admin-theme', $script);
+        $this->assertStringContainsString('modular-cms-admin-theme', file_get_contents(public_path('admin-assets/theme.js')));
         $this->assertStringContainsString('3000', $script);
         $this->assertStringContainsString('enabled: true', $script);
         $this->assertStringContainsString('visibilitychange', $script);
