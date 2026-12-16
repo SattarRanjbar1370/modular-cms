@@ -57,7 +57,8 @@ class LiveAdminUpdatesTest extends TestCase
 
         $response->assertOk()
             ->assertJsonPath('changes.0.domain', 'posts')
-            ->assertJsonMissing(['domain' => 'settings']);
+            ->assertJsonMissing(['domain' => 'settings'])
+            ->assertJsonMissingPath('updater_revision');
     }
 
     public function test_api_actor_can_read_the_same_feed_only_with_audit_permission(): void

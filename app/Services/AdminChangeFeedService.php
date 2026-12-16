@@ -7,6 +7,9 @@ use App\Models\AuditLog;
 use App\Models\Page;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Throwable;
+use Updater\Path\DocumentRootResolver;
+use Updater\Path\PathValidator;
 
 final class AdminChangeFeedService
 {
@@ -93,7 +96,36 @@ final class AdminChangeFeedService
             'cursor' => $nextCursor,
             'has_more' => $logs->count() >= $batchSize,
             'changes' => $changes,
+            ...(($allowedDomains['updates'] ?? false) ? ['updater_revision' => $this->updaterRevision()] : []),
         ];
+    }
+
+    private function updaterRevision(): ?string
+    {
+        $directory = (string) config('updater.operations_path', storage_path('updater/operations'));
+        try {
+            DocumentRootResolver::assertOutside(base_path(), $directory, public_path());
+            PathValidator::assertNoSymlinkComponents($directory);
+            $files = is_dir($directory) ? (glob(rtrim($directory, '\\/').'/*.json') ?: []) : [];
+            usort($files, static fn (string $a, string $b): int => (int) @filemtime($b) <=> (int) @filemtime($a) ?: strcmp($a, $b));
+            $revisions = [];
+            foreach (array_slice($files, 0, 20) as $file) {
+                if (is_link($file) || ! is_file($file) || (int) @filesize($file) > 1024 * 1024) {
+                    continue;
+                }
+                $data = json_decode((string) @file_get_contents($file), true);
+                if (! is_array($data) || ! is_string($data['operation_id'] ?? null) || ! preg_match('/^[a-f0-9]{32}$/', $data['operation_id'])) {
+                    continue;
+                }
+                $revisions[$data['operation_id']] = hash('sha256', (string) json_encode(array_intersect_key($data, array_flip(['status', 'updated_at', 'error_code', 'backup_path', 'mode']))));
+            }
+            ksort($revisions);
+
+            return hash('sha256', json_encode($revisions, JSON_THROW_ON_ERROR));
+        } catch (Throwable) {
+            // A damaged independent operation must not break the panel feed.
+            return null;
+        }
     }
 
     /** @return list<string> */

@@ -1556,7 +1556,12 @@
                 if (nextCursor >= state.cursor) { state.cursor = nextCursor; saveLiveCursor(state.cursor); }
                 state.backoff = 0;
                 setStatus('online', 'همگام');
-                applyChanges(payload.changes || []);
+                var changes = payload.changes || [];
+                if (typeof payload.updater_revision === 'string') {
+                    if (state.updaterRevision !== undefined && state.updaterRevision !== payload.updater_revision) changes.push({ domain: 'updates', action: 'changed' });
+                    state.updaterRevision = payload.updater_revision;
+                }
+                applyChanges(changes);
             } catch (_) {
                 state.backoff = Math.min(state.backoff + 1, 4);
                 setStatus(navigator.onLine === false ? 'offline' : 'error', navigator.onLine === false ? 'بدون اتصال' : 'تلاش مجدد');
